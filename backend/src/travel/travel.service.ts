@@ -1,11 +1,11 @@
-import { EntityManager } from '@mikro-orm/sqlite';
+import { EntityManager, type FilterQuery } from '@mikro-orm/sqlite';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { serializeTravelRequest, serializeTravelSignOff } from '../common/serializers.js';
 import { TravelRequest, TravelSignOff, User } from '../entities/index.js';
 import { travelDecisionEmail, travelRequestEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
-import type { CreateTravelRequestDto, CreateTravelSignOffDto } from './travel.dto.js';
+import type { CreateTravelRequestDto, CreateTravelSignOffDto, TravelFilterQueryDto } from './travel.dto.js';
 
 const CODE_FIELDS = ['businessUnit', 'account', 'deptId', 'fundCode', 'projectId', 'activityId', 'sourceType', 'category'] as const;
 
@@ -24,12 +24,12 @@ export class TravelService {
     return this.list({ traveller: user });
   }
 
-  async toApprove(user: User) {
-    return this.list({ approver: user });
+  async toApprove(user: User, filters: TravelFilterQueryDto = {}) {
+    return this.list({ approver: user }, filters);
   }
 
-  async all() {
-    return this.list({});
+  async all(filters: TravelFilterQueryDto = {}) {
+    return this.list({}, filters);
   }
 
   async findOne(user: User, id: number) {
@@ -109,7 +109,16 @@ export class TravelService {
     return serializeTravelRequest(request);
   }
 
-  private async list(where: Partial<Record<'traveller' | 'approver', User>>) {
+  private async list(scope: Partial<Record<'traveller' | 'approver', User>>, filters: TravelFilterQueryDto = {}) {
+    const where: FilterQuery<TravelRequest> = { ...scope };
+    if (filters.travellerId) where.traveller = filters.travellerId;
+    const destination = filters.destination?.trim();
+    if (destination) where.destination = { $like: `%${destination}%` };
+    if (filters.createdOn) {
+      // Kigali is UTC+2 all year.
+      const start = new Date(`${filters.createdOn}T00:00:00+02:00`);
+      where.createdAt = { $gte: start, $lt: new Date(start.getTime() + 86_400_000) };
+    }
     const requests = await this.em.find(TravelRequest, where, { populate: ['traveller', 'approver'], orderBy: ORDER });
     return requests.map(serializeTravelRequest);
   }

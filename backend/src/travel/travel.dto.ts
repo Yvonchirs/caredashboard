@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { ISO_DATE } from '../common/date.util.js';
 import { SIGN_OFF_KINDS, TRAVEL_STATUSES, type SignOffKind, type TravelStatus } from '../entities/index.js';
 import { StaffRefDto } from '../users/users.dto.js';
@@ -152,4 +153,23 @@ export class CreateTravelSignOffDto {
   @Min(0)
   @Max(100_000)
   accuracy?: number;
+}
+
+export class TravelFilterQueryDto {
+  @ApiPropertyOptional({ description: 'Only requests by this traveller (user id)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  travellerId?: number;
+
+  @ApiPropertyOptional({ example: 'Musanze', description: 'Destination contains this text (case-insensitive)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  destination?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-07', description: 'Only requests created on this day (Kigali time)' })
+  @IsOptional()
+  @Matches(ISO_DATE, { message: 'createdOn must be in YYYY-MM-DD format' })
+  createdOn?: string;
 }

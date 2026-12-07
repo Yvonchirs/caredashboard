@@ -5,7 +5,8 @@ import { buttonStyles, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/lib/session";
-import type { TravelRequest } from "@/lib/types";
+import type { StaffRef, TravelRequest } from "@/lib/types";
+import { filterQuery, hasFilters, readFilters, TravelFilterBar } from "./travel-filters";
 import { formatTimestamp, formatTripDates, TravelStatusBadge } from "./travel-ui";
 
 export const metadata: Metadata = { title: "Travel" };
@@ -28,9 +29,19 @@ export default async function TravelPage({ searchParams }: PageProps<"/travel">)
     { id: "all", label: "All requests", show: isAdmin },
   ];
   const visible = tabs.filter((tab) => tab.show);
-  const requested = (await searchParams).tab;
-  const tab = visible.find((t) => t.id === requested)?.id ?? (waiting > 0 ? "approvals" : "mine");
-  const requests = { mine, approvals, all }[tab];
+  const params = await searchParams;
+  const tab = visible.find((t) => t.id === params.tab)?.id ?? (waiting > 0 ? "approvals" : "mine");
+  const unfiltered = { mine, approvals, all }[tab];
+
+  const filterable = tab !== "mine";
+  const filters = readFilters(params);
+  const filtering = filterable && hasFilters(filters);
+  const requests = filtering
+    ? await api<TravelRequest[]>(`/travel-requests${tab === "approvals" ? "/approvals" : ""}${filterQuery(filters)}`)
+    : unfiltered;
+  const travellers = [...new Map(unfiltered.map(({ traveller }) => [traveller.id, traveller])).values()].sort(
+    (a: StaffRef, b: StaffRef) => a.name.localeCompare(b.name),
+  );
 
   return (
     <div className="space-y-8">
@@ -71,9 +82,20 @@ export default async function TravelPage({ searchParams }: PageProps<"/travel">)
         </nav>
       )}
 
+      {filterable && unfiltered.length > 0 && <TravelFilterBar tab={tab} filters={filters} travellers={travellers} />}
+      {filtering && (
+        <p className="-mt-4 text-sm text-ink-muted" aria-live="polite">
+          Showing {requests.length} of {unfiltered.length} requests.
+        </p>
+      )}
+
       {requests.length === 0 ? (
         <p className="rounded-md border border-line bg-surface px-5 py-10 text-center text-sm text-ink-subtle">
-          {tab === "mine" ? "You haven't requested any travel yet." : "No travel requests here yet."}
+          {filtering
+            ? "No requests match these filters."
+            : tab === "mine"
+              ? "You haven't requested any travel yet."
+              : "No travel requests here yet."}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-md border border-line bg-surface">

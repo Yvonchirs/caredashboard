@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -18,6 +18,7 @@ import {
   CreateTravelRequestDto,
   CreateTravelSignOffDto,
   TravelDecisionDto,
+  TravelFilterQueryDto,
   TravelRequestDetailDto,
   TravelRequestDto,
   TravelSignOffDto,
@@ -40,19 +41,19 @@ export class TravelController {
   }
 
   @Get('approvals')
-  @ApiOperation({ summary: 'Travel requests the signed-in user approves as line manager, pending first' })
+  @ApiOperation({ summary: 'Travel requests the signed-in user approves as line manager, newest first, optionally filtered' })
   @ApiOkResponse({ type: [TravelRequestDto] })
-  approvals(@CurrentUser() user: User) {
-    return this.travel.toApprove(user);
+  approvals(@CurrentUser() user: User, @Query() filters: TravelFilterQueryDto) {
+    return this.travel.toApprove(user, filters);
   }
 
   @Get()
   @Roles(['admin'])
-  @ApiOperation({ summary: 'Every travel request (admins only)' })
+  @ApiOperation({ summary: 'Every travel request, newest first, optionally filtered (admins only)' })
   @ApiOkResponse({ type: [TravelRequestDto] })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  all() {
-    return this.travel.all();
+  all(@Query() filters: TravelFilterQueryDto) {
+    return this.travel.all(filters);
   }
 
   @Get(':id')
