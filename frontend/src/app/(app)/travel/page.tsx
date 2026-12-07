@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/lib/session";
 import type { TravelRequest } from "@/lib/types";
-import { formatTripDates, TravelStatusBadge } from "./travel-ui";
+import { formatTimestamp, formatTripDates, TravelStatusBadge } from "./travel-ui";
 
 export const metadata: Metadata = { title: "Travel" };
 
@@ -76,30 +76,68 @@ export default async function TravelPage({ searchParams }: PageProps<"/travel">)
           {tab === "mine" ? "You haven't requested any travel yet." : "No travel requests here yet."}
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-md border border-line bg-surface">
-          {requests.map((request) => (
-            <li key={request.id}>
-              <Link href={`/travel/${request.id}`} className="flex items-center gap-4 px-5 py-4 hover:bg-ink-50/60">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <p className="font-bold">{request.destination}</p>
-                    <span className="text-sm text-ink-muted tabular">{formatTripDates(request)}</span>
-                    <TravelStatusBadge status={request.status} />
-                  </div>
-                  <p className="mt-1 truncate text-sm text-ink-muted">{request.purpose}</p>
-                  {tab !== "mine" && (
-                    <p className="mt-1 text-xs text-ink-subtle">
-                      {request.traveller.name}
-                      {request.traveller.jobTitle && ` · ${request.traveller.jobTitle}`}
-                      {tab === "all" && ` · approver ${request.approver.name}`}
-                    </p>
-                  )}
-                </div>
-                <ChevronRight className="size-4 shrink-0 text-ink-subtle" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto rounded-md border border-line bg-surface">
+          <table className="w-full min-w-[40rem] text-left text-sm">
+            <thead className="border-b border-line bg-ink-50 text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">
+              <tr>
+                <th scope="col" className="w-36 px-5 py-3">
+                  Created
+                </th>
+                <th scope="col" className="w-48 px-5 py-3">
+                  Status
+                </th>
+                <th scope="col" className="px-5 py-3">
+                  Trip
+                </th>
+                <th scope="col" className="w-10">
+                  <span className="sr-only">Open</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {requests.map((request) => {
+                const created = formatTimestamp(request.createdAt);
+                const decided = request.decidedAt ? formatTimestamp(request.decidedAt) : null;
+                return (
+                  <tr key={request.id} className="relative align-top hover:bg-ink-50/60">
+                    <td className="px-5 py-4 tabular">
+                      <p>{created.day}</p>
+                      <p className="text-xs text-ink-subtle">{created.time}</p>
+                    </td>
+                    <td className="px-5 py-4">
+                      <TravelStatusBadge status={request.status} />
+                      {decided && (
+                        <p className="mt-1.5 text-xs text-ink-muted tabular">
+                          on {decided.day}
+                        </p>
+                      )}
+                    </td>
+                    <td className="max-w-0 px-5 py-4">
+                      <Link
+                        href={`/travel/${request.id}`}
+                        className="font-bold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-brand/40"
+                      >
+                        {request.destination}
+                      </Link>
+                      <span className="ml-3 text-ink-muted tabular">{formatTripDates(request)}</span>
+                      <p className="mt-1 truncate text-ink-muted">{request.purpose}</p>
+                      {tab !== "mine" && (
+                        <p className="mt-1 text-xs text-ink-subtle">
+                          {request.traveller.name}
+                          {request.traveller.jobTitle && ` · ${request.traveller.jobTitle}`}
+                          {tab === "all" && ` · approver ${request.approver.name}`}
+                        </p>
+                      )}
+                    </td>
+                    <td className="py-4 pr-4">
+                      <ChevronRight className="size-4 text-ink-subtle" aria-hidden />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
