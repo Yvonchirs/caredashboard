@@ -166,3 +166,21 @@ export type TravelRequest = {
   decidedAt: string | null;
   createdAt: string;
 } & Record<TravelCodeField, string | null>;
+
+export type TravelArrival = {
+  id: number;
+  place: string;
+  arrivalDate: string;
+  arrivalTime: string;
+  authorityName: string;
+  authorityPhone: string;
+  /** PNG data URL */
+  signature: string;
+  latitude: number | null;
+  longitude: number | null;
+  /** Metres */
+  accuracy: number | null;
+  createdAt: string;
+};
+
+export type TravelRequestDetail = TravelRequest & { arrivals: TravelArrival[] };

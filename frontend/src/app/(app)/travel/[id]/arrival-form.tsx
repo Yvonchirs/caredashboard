@@ -1,0 +1,207 @@
+"use client";
+
+import { LoaderCircle, LocateFixed, MapPinOff, Plus } from "lucide-react";
+import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
+import { SignaturePad } from "@/components/signature-pad";
+import { Alert, Button, Field, Input } from "@/components/ui";
+import { recordTravelArrival } from "@/lib/actions";
+import { formatCoordinates } from "./arrival-ui";
+
+type Location =
+  | { status: "idle" }
+  | { status: "locating" }
+  | { status: "located"; latitude: number; longitude: number; accuracy: number }
+  | { status: "unavailable"; reason: string };
+
+const PHONE_PATTERN = String.raw`\+?[\d\s()\-]{7,20}`;
+
+function locationError(error: GeolocationPositionError) {
+  if (error.code === error.PERMISSION_DENIED) return "Location access was blocked. Allow it in the browser to record where this was signed.";
+  if (error.code === error.TIMEOUT) return "Finding the location took too long.";
+  return "The device couldn't find its location.";
+}
+
+export function ArrivalForm({
+  id,
+  defaultPlace,
+  today,
+  now,
+  minDate,
+  first,
+}: {
+  id: number;
+  defaultPlace: string;
+  today: string;
+  now: string;
+  minDate: string;
+  first: boolean;
+}) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [open, setOpen] = useState(first);
+  const [padKey, setPadKey] = useState(0);
+  const [signature, setSignature] = useState<string | null>(null);
+  const [location, setLocation] = useState<Location>({ status: "idle" });
+  const [missingSignature, setMissingSignature] = useState(false);
+  const [submitting, startTransition] = useTransition();
+
+  const [state, dispatch] = useActionState(async (previous: Awaited<ReturnType<typeof recordTravelArrival>>, formData: FormData) => {
+    const result = await recordTravelArrival(id, previous, formData);
+    if (result?.success) {
+      formRef.current?.reset();
+      setSignature(null);
+      setLocation({ status: "idle" });
+      setPadKey((key) => key + 1);
+      setOpen(false);
+    }
+    return result;
+  }, undefined);
+
+  function locate() {
+    if (!("geolocation" in navigator)) {
+      setLocation({ status: "unavailable", reason: "This browser can't share its location." });
+      return;
+    }
+    setLocation({ status: "locating" });
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        setLocation({ status: "located", latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy }),
+      (error) => setLocation({ status: "unavailable", reason: locationError(error) }),
+      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
+    );
+  }
+
+  function changeSignature(dataUrl: string | null) {
+    setSignature(dataUrl);
+    if (dataUrl) setMissingSignature(false);
+    else setLocation({ status: "idle" });
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!signature) {
+      setMissingSignature(true);
+      return;
+    }
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => dispatch(formData));
+  }
+
+  if (!open) {
+    return (
+      <div className="space-y-3">
+        {state?.success && <Alert tone="success">{state.success}</Alert>}
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          <Plus aria-hidden />
+          Record another arrival
+        </Button>
+      </div>
+    );
+  }
+
+  const located = location.status === "located" ? location : null;
+
+  return (
+    <form ref={formRef} onSubmit={submit} className="space-y-5 border-t border-line pt-5">
+      <h3 className="font-headline text-xl">{first ? "Arrival at the first place of destination" : "Arrival at the next destination"}</h3>
+      {state?.error && <Alert tone="error">{state.error}</Alert>}
+
+      <Field label="Place of destination" htmlFor="place">
+        <Input id="place" name="place" required minLength={2} maxLength={160} defaultValue={first ? defaultPlace : undefined} />
+      </Field>
+      <div className="grid gap-5 sm:grid-cols-[1fr_9rem]">
+        <Field label="Date of arrival" htmlFor="arrivalDate">
+          <Input id="arrivalDate" name="arrivalDate" type="date" required min={minDate} defaultValue={today} />
+        </Field>
+        <Field label="Time" htmlFor="arrivalTime">
+          <Input id="arrivalTime" name="arrivalTime" type="time" required defaultValue={now} />
+        </Field>
+      </div>
+
+      <fieldset className="space-y-5">
+        <legend className="text-sm font-bold text-ink-muted uppercase">Appointed authority at this destination</legend>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Name" htmlFor="authorityName">
+            <Input id="authorityName" name="authorityName" required minLength={2} maxLength={120} autoComplete="off" />
+          </Field>
+          <Field label="Phone number" htmlFor="authorityPhone">
+            <Input
+              id="authorityPhone"
+              name="authorityPhone"
+              type="tel"
+              required
+              pattern={PHONE_PATTERN}
+              placeholder="+250 7xx xxx xxx"
+              autoComplete="off"
+            />
+          </Field>
+        </div>
+
+        <div className="space-y-1.5">
+          <p id="signature-label" className="text-sm font-bold text-ink">
+            Signature
+          </p>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]">
+            <SignaturePad
+              key={padKey}
+              label="Signature of the appointed authority"
+              onChange={changeSignature}
+              onStart={locate}
+            />
+            <div
+              aria-live="polite"
+              className="flex flex-col gap-2 rounded-lg border border-line bg-canvas p-3 text-sm"
+            >
+              <p className="text-xs font-bold text-ink-muted uppercase">Where it was signed</p>
+              {location.status === "idle" && <p className="text-ink-subtle">The GPS position is recorded when signing starts.</p>}
+              {location.status === "locating" && (
+                <p className="inline-flex items-center gap-1.5 text-ink-muted">
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                  Finding location…
+                </p>
+              )}
+              {located && (
+                <>
+                  <p className="inline-flex items-start gap-1.5 font-mono text-[13px]">
+                    <LocateFixed className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                    {formatCoordinates(located.latitude, located.longitude)}
+                  </p>
+                  <p className="text-xs text-ink-subtle">Accurate to about {Math.round(located.accuracy)} m</p>
+                </>
+              )}
+              {location.status === "unavailable" && (
+                <>
+                  <p className="inline-flex items-start gap-1.5 text-danger">
+                    <MapPinOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    {location.reason}
+                  </p>
+                  <button type="button" onClick={locate} className="self-start text-xs font-bold text-ink underline">
+                    Try again
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {missingSignature && <p className="text-sm text-danger">Ask the appointed authority to sign before saving.</p>}
+        </div>
+      </fieldset>
+
+      <input type="hidden" name="signature" value={signature ?? ""} />
+      <input type="hidden" name="latitude" value={located?.latitude ?? ""} />
+      <input type="hidden" name="longitude" value={located?.longitude ?? ""} />
+      <input type="hidden" name="accuracy" value={located?.accuracy ?? ""} />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={submitting || location.status === "locating"}>
+          {submitting && <LoaderCircle className="animate-spin" aria-hidden />}
+          {submitting ? "Saving" : "Save arrival"}
+        </Button>
+        {!first && (
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+        )}
+        {location.status === "locating" && <span className="text-xs text-ink-subtle">Waiting for the GPS position…</span>}
+      </div>
+    </form>
+  );
+}

@@ -357,3 +357,30 @@ export async function cancelTravelRequest(id: number): Promise<FormState> {
   revalidatePath("/travel", "layout");
   return { success: "Request cancelled." };
 }
+
+export async function recordTravelArrival(id: number, _state: FormState, formData: FormData): Promise<FormState> {
+  const coordinate = (name: string) => {
+    const value = Number.parseFloat(text(formData, name));
+    return Number.isFinite(value) ? value : undefined;
+  };
+  try {
+    await api(`/travel-requests/${id}/arrivals`, {
+      method: "POST",
+      body: {
+        place: text(formData, "place"),
+        arrivalDate: text(formData, "arrivalDate"),
+        arrivalTime: text(formData, "arrivalTime"),
+        authorityName: text(formData, "authorityName"),
+        authorityPhone: text(formData, "authorityPhone"),
+        signature: text(formData, "signature"),
+        latitude: coordinate("latitude"),
+        longitude: coordinate("longitude"),
+        accuracy: coordinate("accuracy"),
+      },
+    });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath(`/travel/${id}`);
+  return { success: "Arrival recorded." };
+}

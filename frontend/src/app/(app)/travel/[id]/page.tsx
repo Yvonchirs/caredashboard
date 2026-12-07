@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Alert, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { formatLongDate } from "@/lib/dates";
+import { APP_TIME_ZONE, formatLongDate, todayIso } from "@/lib/dates";
 import { requireUser } from "@/lib/session";
-import { TRAVEL_CODE_FIELDS, type TravelRequest } from "@/lib/types";
+import { TRAVEL_CODE_FIELDS, type TravelRequestDetail } from "@/lib/types";
 import { TravelStatusBadge } from "../travel-ui";
+import { ArrivalForm } from "./arrival-form";
+import { ArrivalCard } from "./arrival-ui";
 import { CancelRequestButton, DecisionForm, PrintButton } from "./travel-request-actions";
 import { PrintableForm } from "./printable-form";
 
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: "Travel request" };
 async function loadRequest(id: string) {
   if (!/^\d+$/.test(id)) notFound();
   try {
-    return await api<TravelRequest>(`/travel-requests/${id}`);
+    return await api<TravelRequestDetail>(`/travel-requests/${id}`);
   } catch (error) {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) notFound();
     throw error;
@@ -39,7 +41,11 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
   const isTraveller = request.traveller.id === user.id;
   const isApprover = request.approver.id === user.id;
   const pending = request.status === "pending";
+  const approved = request.status === "approved";
   const codes = TRAVEL_CODE_FIELDS.filter(({ key }) => request[key]);
+  const now = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE }).format(
+    new Date(),
+  );
 
   return (
     <>
@@ -94,6 +100,38 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
                 </dl>
               )}
             </section>
+
+            {approved && (
+              <section aria-labelledby="arrivals-heading" className="border-t-4 border-brand bg-surface px-5 pb-5 sm:px-7">
+                <h2 id="arrivals-heading" className="pt-5 font-headline text-2xl">
+                  Arrival sign-offs
+                </h2>
+                <p className="mt-1 mb-4 text-sm text-ink-muted">
+                  {isTraveller
+                    ? "On arrival, ask the appointed authority at each destination to fill this in and sign on your phone or laptop."
+                    : "Signed by the appointed authority at each destination, with the GPS position where they signed."}
+                </p>
+                {request.arrivals.length > 0 ? (
+                  <ol className="mb-4">
+                    {request.arrivals.map((arrival, index) => (
+                      <ArrivalCard key={arrival.id} arrival={arrival} index={index} />
+                    ))}
+                  </ol>
+                ) : (
+                  !isTraveller && <p className="border-t border-line py-4 text-sm text-ink-subtle">No arrivals recorded yet.</p>
+                )}
+                {isTraveller && (
+                  <ArrivalForm
+                    id={request.id}
+                    defaultPlace={request.destination}
+                    today={todayIso()}
+                    now={now}
+                    minDate={request.departureDate}
+                    first={request.arrivals.length === 0}
+                  />
+                )}
+              </section>
+            )}
           </div>
 
           <aside aria-labelledby="approval-heading" className="space-y-4 border-t-4 border-brand bg-surface p-5 sm:p-7">
@@ -121,8 +159,10 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
               <blockquote className="border-l-4 border-line-strong pl-3 text-sm whitespace-pre-line">{request.decisionComment}</blockquote>
             )}
             {isApprover && pending && <DecisionForm id={request.id} traveller={request.traveller.name} />}
-            {request.status === "approved" && (
-              <p className="text-xs text-ink-subtle">Print the form to carry it on the trip for the arrival and departure sign-offs.</p>
+            {approved && (
+              <p className="text-xs text-ink-subtle">
+                Arrivals signed here are printed on the form. Departure sign-offs are still signed on paper.
+              </p>
             )}
           </aside>
         </div>

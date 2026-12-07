@@ -11,6 +11,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? 'http://localhost:3000' });
+  // Signature images are sent as data URLs.
+  app.useBodyParser('json', { limit: '1mb' });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useStaticAssets(UPLOAD_DIR, { prefix: '/uploads/', maxAge: '7d' });
 

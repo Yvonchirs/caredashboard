@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { TRAVEL_CODE_FIELDS, type TravelRequest } from "@/lib/types";
+import { TRAVEL_CODE_FIELDS, type TravelArrival, type TravelRequestDetail } from "@/lib/types";
+import { arrivalHeading, formatCoordinates } from "./arrival-ui";
 
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -11,8 +12,31 @@ function Line({ children }: { children: ReactNode }) {
   return <p className="leading-8">{children}</p>;
 }
 
+function SignedArrival({ arrival, index }: { arrival: TravelArrival; index: number }) {
+  return (
+    <div className="flex items-end justify-between gap-4 break-inside-avoid">
+      <div className="space-y-0.5 leading-6">
+        <p>
+          Date and time of arrival ({arrivalHeading(index).toLowerCase()}): <strong>{arrival.place}</strong>, Date:{" "}
+          <strong>{dmy(arrival.arrivalDate)}</strong> Time: <strong>{arrival.arrivalTime}</strong>
+        </p>
+        <p>
+          Name and Signature of the appointed authority: <strong>{arrival.authorityName}</strong>, Tel. {arrival.authorityPhone}
+        </p>
+        <p className="text-[8.5pt] italic">
+          {arrival.latitude != null && arrival.longitude != null
+            ? `Signed online at GPS ${formatCoordinates(arrival.latitude, arrival.longitude)}${arrival.accuracy != null ? ` (±${Math.round(arrival.accuracy)} m)` : ""}`
+            : "Signed online (no GPS position recorded)"}
+        </p>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element -- data URL */}
+      <img src={arrival.signature} alt="" className="h-14 w-40 shrink-0 border-b border-black object-contain" />
+    </div>
+  );
+}
+
 /** Paper version of the travel authorization form (Appendix 14), shown only when printing. */
-export function PrintableForm({ request }: { request: TravelRequest }) {
+export function PrintableForm({ request }: { request: TravelRequestDetail }) {
   const approved = request.status === "approved";
   return (
     <article className="hidden font-sans text-[11pt] text-black print:block">
@@ -87,13 +111,19 @@ export function PrintableForm({ request }: { request: TravelRequest }) {
       </div>
 
       <div className="mt-6 space-y-3 border-t border-black pt-4">
-        <Line>
-          Date and time of arrival (place of destination): <Blank /> Date: <Blank className="min-w-24" /> Time:{" "}
-          <Blank className="min-w-16" />
-        </Line>
-        <Line>
-          Name and Signature of the appointed authority (first place of destination): <Blank className="min-w-56" />
-        </Line>
+        {request.arrivals.length > 0 ? (
+          request.arrivals.map((arrival, index) => <SignedArrival key={arrival.id} arrival={arrival} index={index} />)
+        ) : (
+          <>
+            <Line>
+              Date and time of arrival (place of destination): <Blank /> Date: <Blank className="min-w-24" /> Time:{" "}
+              <Blank className="min-w-16" />
+            </Line>
+            <Line>
+              Name and Signature of the appointed authority (first place of destination): <Blank className="min-w-56" />
+            </Line>
+          </>
+        )}
         <Line>
           Date and time of departure from <Blank /> Date: <Blank className="min-w-24" /> Time: <Blank className="min-w-16" />
         </Line>

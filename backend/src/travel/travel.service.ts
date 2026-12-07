@@ -1,11 +1,11 @@
 import { EntityManager } from '@mikro-orm/sqlite';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { serializeTravelRequest } from '../common/serializers.js';
-import { TravelRequest, User } from '../entities/index.js';
+import { serializeTravelArrival, serializeTravelRequest } from '../common/serializers.js';
+import { TravelArrival, TravelRequest, User } from '../entities/index.js';
 import { travelDecisionEmail, travelRequestEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
-import type { CreateTravelRequestDto } from './travel.dto.js';
+import type { CreateTravelArrivalDto, CreateTravelRequestDto } from './travel.dto.js';
 
 const CODE_FIELDS = ['businessUnit', 'account', 'deptId', 'fundCode', 'projectId', 'activityId', 'sourceType', 'category'] as const;
 
@@ -33,7 +33,32 @@ export class TravelService {
   }
 
   async findOne(user: User, id: number) {
-    return serializeTravelRequest(await this.load(user, id));
+    const request = await this.load(user, id);
+    const arrivals = await this.em.find(TravelArrival, { request }, { orderBy: { arrivalDate: 'asc', arrivalTime: 'asc', id: 'asc' } });
+    return { ...serializeTravelRequest(request), arrivals: arrivals.map(serializeTravelArrival) };
+  }
+
+  /** The traveller records arriving at a destination, signed off by the appointed authority there. */
+  async addArrival(user: User, id: number, dto: CreateTravelArrivalDto) {
+    const request = await this.load(user, id);
+    if (request.traveller.id !== user.id) throw new ForbiddenException('Only the traveller can record an arrival');
+    if (request.status !== 'approved') throw new BadRequestException('Arrivals can only be recorded once the trip is approved');
+    if (dto.arrivalDate < request.departureDate) throw new BadRequestException('The arrival cannot be before the departure date');
+    const hasLocation = dto.latitude != null && dto.longitude != null;
+    const arrival = this.em.create(TravelArrival, {
+      request,
+      place: dto.place.trim(),
+      arrivalDate: dto.arrivalDate,
+      arrivalTime: dto.arrivalTime,
+      authorityName: dto.authorityName.trim(),
+      authorityPhone: dto.authorityPhone.trim(),
+      signature: dto.signature,
+      latitude: hasLocation ? dto.latitude : null,
+      longitude: hasLocation ? dto.longitude : null,
+      accuracy: hasLocation ? (dto.accuracy ?? null) : null,
+    });
+    await this.em.flush();
+    return serializeTravelArrival(arrival);
   }
 
   async create(user: User, dto: CreateTravelRequestDto) {

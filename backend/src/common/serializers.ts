@@ -1,6 +1,6 @@
 import { wrap } from '@mikro-orm/core';
 import { computeActivityStatus } from './date.util.js';
-import type { Activity, Notice, Project, TravelRequest, User } from '../entities/index.js';
+import type { Activity, Notice, Project, TravelArrival, TravelRequest, User } from '../entities/index.js';
 
 export function serializeUser(user: User) {
   return {
@@ -93,5 +93,21 @@ export function serializeTravelRequest(request: TravelRequest) {
     decisionComment: request.decisionComment ?? null,
     decidedAt: request.decidedAt ?? null,
     createdAt: request.createdAt,
+  };
+}
+
+export function serializeTravelArrival(arrival: TravelArrival) {
+  return {
+    id: arrival.id,
+    place: arrival.place,
+    arrivalDate: arrival.arrivalDate,
+    arrivalTime: arrival.arrivalTime,
+    authorityName: arrival.authorityName,
+    authorityPhone: arrival.authorityPhone,
+    signature: arrival.signature,
+    latitude: arrival.latitude ?? null,
+    longitude: arrival.longitude ?? null,
+    accuracy: arrival.accuracy ?? null,
+    createdAt: arrival.createdAt,
   };
 }

@@ -1,10 +1,28 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { ISO_DATE } from '../common/date.util.js';
 import { TRAVEL_STATUSES, type TravelStatus } from '../entities/index.js';
 import { StaffRefDto } from '../users/users.dto.js';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
+
+/** Data URLs of signatures are a few tens of KB; this leaves room for large screens. */
+export const MAX_SIGNATURE_LENGTH = 400_000;
+
+export class TravelArrivalDto {
+  @ApiProperty() id: number;
+  @ApiProperty({ example: 'Nyamagabe District office' }) place: string;
+  @ApiProperty({ example: '2026-12-14' }) arrivalDate: string;
+  @ApiProperty({ example: '10:30' }) arrivalTime: string;
+  @ApiProperty({ example: 'Jeanne Mukamana' }) authorityName: string;
+  @ApiProperty({ example: '+250 788 000 000' }) authorityPhone: string;
+  @ApiProperty({ description: 'PNG data URL of the signature' }) signature: string;
+  @ApiProperty({ type: Number, nullable: true, example: -2.4877 }) latitude: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 29.5743 }) longitude: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'GPS accuracy in metres' }) accuracy: number | null;
+  @ApiProperty({ description: 'When the signature was recorded' }) createdAt: Date;
+}
 
 export class TravelRequestDto {
   @ApiProperty() id: number;
@@ -29,6 +47,10 @@ export class TravelRequestDto {
   @ApiProperty({ type: String, nullable: true, description: "Manager's note when approving or rejecting" }) decisionComment: string | null;
   @ApiProperty({ type: Date, nullable: true }) decidedAt: Date | null;
   @ApiProperty() createdAt: Date;
+}
+
+export class TravelRequestDetailDto extends TravelRequestDto {
+  @ApiProperty({ type: [TravelArrivalDto], description: 'Signed arrivals, first destination first' }) arrivals: TravelArrivalDto[];
 }
 
 const code = (example: string, description: string) => ApiPropertyOptional({ example, description });
@@ -86,4 +108,45 @@ export class TravelDecisionDto {
   @IsString()
   @MaxLength(1000)
   comment?: string;
+}
+
+export class CreateTravelArrivalDto {
+  @ApiProperty({ example: 'Nyamagabe District office' })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  place: string;
+
+  @ApiProperty({ example: '2026-12-14' })
+  @Matches(ISO_DATE, { message: 'arrivalDate must be in YYYY-MM-DD format' })
+  arrivalDate: string;
+
+  @ApiProperty({ example: '10:30' })
+  @Matches(TIME, { message: 'arrivalTime must be in HH:mm format' })
+  arrivalTime: string;
+
+  @ApiProperty({ example: 'Jeanne Mukamana', description: 'Appointed authority at the destination' })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  authorityName: string;
+
+  @ApiProperty({ example: '+250 788 000 000' })
+  @Matches(/^\+?[\d\s()-]{7,20}$/, { message: 'Enter a valid phone number' })
+  authorityPhone: string;
+
+  @ApiProperty({ description: 'PNG data URL of the signature (data:image/png;base64,...)' })
+  @Matches(PNG_DATA_URL, { message: 'The signature is missing' })
+  @MaxLength(MAX_SIGNATURE_LENGTH, { message: 'The signature image is too large' })
+  signature: string;
+
+  @ApiPropertyOptional({ example: -2.4877 }) @IsOptional() @IsLatitude() latitude?: number;
+  @ApiPropertyOptional({ example: 29.5743 }) @IsOptional() @IsLongitude() longitude?: number;
+
+  @ApiPropertyOptional({ example: 12, description: 'GPS accuracy in metres' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100_000)
+  accuracy?: number;
 }
