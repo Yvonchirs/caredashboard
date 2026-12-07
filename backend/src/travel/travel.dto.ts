@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { ISO_DATE } from '../common/date.util.js';
-import { TRAVEL_STATUSES, type TravelStatus } from '../entities/index.js';
+import { SIGN_OFF_KINDS, TRAVEL_STATUSES, type SignOffKind, type TravelStatus } from '../entities/index.js';
 import { StaffRefDto } from '../users/users.dto.js';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -10,11 +10,12 @@ const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
 /** Data URLs of signatures are a few tens of KB; this leaves room for large screens. */
 export const MAX_SIGNATURE_LENGTH = 400_000;
 
-export class TravelArrivalDto {
+export class TravelSignOffDto {
   @ApiProperty() id: number;
+  @ApiProperty({ enum: SIGN_OFF_KINDS }) kind: SignOffKind;
   @ApiProperty({ example: 'Nyamagabe District office' }) place: string;
-  @ApiProperty({ example: '2026-12-14' }) arrivalDate: string;
-  @ApiProperty({ example: '10:30' }) arrivalTime: string;
+  @ApiProperty({ example: '2026-12-14', description: 'Date of arrival or departure' }) date: string;
+  @ApiProperty({ example: '10:30' }) time: string;
   @ApiProperty({ example: 'Jeanne Mukamana' }) authorityName: string;
   @ApiProperty({ example: '+250 788 000 000' }) authorityPhone: string;
   @ApiProperty({ description: 'PNG data URL of the signature' }) signature: string;
@@ -50,7 +51,7 @@ export class TravelRequestDto {
 }
 
 export class TravelRequestDetailDto extends TravelRequestDto {
-  @ApiProperty({ type: [TravelArrivalDto], description: 'Signed arrivals, first destination first' }) arrivals: TravelArrivalDto[];
+  @ApiProperty({ type: [TravelSignOffDto], description: 'Signed arrivals and departures, oldest first' }) signOffs: TravelSignOffDto[];
 }
 
 const code = (example: string, description: string) => ApiPropertyOptional({ example, description });
@@ -110,7 +111,11 @@ export class TravelDecisionDto {
   comment?: string;
 }
 
-export class CreateTravelArrivalDto {
+export class CreateTravelSignOffDto {
+  @ApiProperty({ enum: SIGN_OFF_KINDS })
+  @IsIn(SIGN_OFF_KINDS)
+  kind: SignOffKind;
+
   @ApiProperty({ example: 'Nyamagabe District office' })
   @IsString()
   @MinLength(2)
@@ -118,12 +123,12 @@ export class CreateTravelArrivalDto {
   place: string;
 
   @ApiProperty({ example: '2026-12-14' })
-  @Matches(ISO_DATE, { message: 'arrivalDate must be in YYYY-MM-DD format' })
-  arrivalDate: string;
+  @Matches(ISO_DATE, { message: 'date must be in YYYY-MM-DD format' })
+  date: string;
 
   @ApiProperty({ example: '10:30' })
-  @Matches(TIME, { message: 'arrivalTime must be in HH:mm format' })
-  arrivalTime: string;
+  @Matches(TIME, { message: 'time must be in HH:mm format' })
+  time: string;
 
   @ApiProperty({ example: 'Jeanne Mukamana', description: 'Appointed authority at the destination' })
   @IsString()

@@ -1,11 +1,11 @@
 import { EntityManager } from '@mikro-orm/sqlite';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { serializeTravelArrival, serializeTravelRequest } from '../common/serializers.js';
-import { TravelArrival, TravelRequest, User } from '../entities/index.js';
+import { serializeTravelRequest, serializeTravelSignOff } from '../common/serializers.js';
+import { TravelRequest, TravelSignOff, User } from '../entities/index.js';
 import { travelDecisionEmail, travelRequestEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
-import type { CreateTravelArrivalDto, CreateTravelRequestDto } from './travel.dto.js';
+import type { CreateTravelRequestDto, CreateTravelSignOffDto } from './travel.dto.js';
 
 const CODE_FIELDS = ['businessUnit', 'account', 'deptId', 'fundCode', 'projectId', 'activityId', 'sourceType', 'category'] as const;
 
@@ -34,22 +34,23 @@ export class TravelService {
 
   async findOne(user: User, id: number) {
     const request = await this.load(user, id);
-    const arrivals = await this.em.find(TravelArrival, { request }, { orderBy: { arrivalDate: 'asc', arrivalTime: 'asc', id: 'asc' } });
-    return { ...serializeTravelRequest(request), arrivals: arrivals.map(serializeTravelArrival) };
+    const signOffs = await this.em.find(TravelSignOff, { request }, { orderBy: { date: 'asc', time: 'asc', id: 'asc' } });
+    return { ...serializeTravelRequest(request), signOffs: signOffs.map(serializeTravelSignOff) };
   }
 
-  /** The traveller records arriving at a destination, signed off by the appointed authority there. */
-  async addArrival(user: User, id: number, dto: CreateTravelArrivalDto) {
+  /** The traveller records arriving at or leaving a destination, signed by the appointed authority there. */
+  async addSignOff(user: User, id: number, dto: CreateTravelSignOffDto) {
     const request = await this.load(user, id);
-    if (request.traveller.id !== user.id) throw new ForbiddenException('Only the traveller can record an arrival');
-    if (request.status !== 'approved') throw new BadRequestException('Arrivals can only be recorded once the trip is approved');
-    if (dto.arrivalDate < request.departureDate) throw new BadRequestException('The arrival cannot be before the departure date');
+    if (request.traveller.id !== user.id) throw new ForbiddenException('Only the traveller can record a sign-off');
+    if (request.status !== 'approved') throw new BadRequestException('Sign-offs can only be recorded once the trip is approved');
+    if (dto.date < request.departureDate) throw new BadRequestException(`The ${dto.kind} cannot be before the trip's departure date`);
     const hasLocation = dto.latitude != null && dto.longitude != null;
-    const arrival = this.em.create(TravelArrival, {
+    const signOff = this.em.create(TravelSignOff, {
       request,
+      kind: dto.kind,
       place: dto.place.trim(),
-      arrivalDate: dto.arrivalDate,
-      arrivalTime: dto.arrivalTime,
+      date: dto.date,
+      time: dto.time,
       authorityName: dto.authorityName.trim(),
       authorityPhone: dto.authorityPhone.trim(),
       signature: dto.signature,
@@ -58,7 +59,7 @@ export class TravelService {
       accuracy: hasLocation ? (dto.accuracy ?? null) : null,
     });
     await this.em.flush();
-    return serializeTravelArrival(arrival);
+    return serializeTravelSignOff(signOff);
   }
 
   async create(user: User, dto: CreateTravelRequestDto) {

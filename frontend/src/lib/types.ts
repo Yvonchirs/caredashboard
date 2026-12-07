@@ -167,11 +167,14 @@ export type TravelRequest = {
   createdAt: string;
 } & Record<TravelCodeField, string | null>;
 
-export type TravelArrival = {
+export type SignOffKind = "arrival" | "departure";
+
+export type TravelSignOff = {
   id: number;
+  kind: SignOffKind;
   place: string;
-  arrivalDate: string;
-  arrivalTime: string;
+  date: string;
+  time: string;
   authorityName: string;
   authorityPhone: string;
   /** PNG data URL */
@@ -183,4 +186,4 @@ export type TravelArrival = {
   createdAt: string;
 };
 
-export type TravelRequestDetail = TravelRequest & { arrivals: TravelArrival[] };
+export type TravelRequestDetail = TravelRequest & { signOffs: TravelSignOff[] };

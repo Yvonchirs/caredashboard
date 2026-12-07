@@ -15,12 +15,12 @@ import { CurrentUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
 import type { User } from '../entities/index.js';
 import {
-  CreateTravelArrivalDto,
   CreateTravelRequestDto,
-  TravelArrivalDto,
+  CreateTravelSignOffDto,
   TravelDecisionDto,
   TravelRequestDetailDto,
   TravelRequestDto,
+  TravelSignOffDto,
 } from './travel.dto.js';
 import { TravelService } from './travel.service.js';
 
@@ -56,7 +56,7 @@ export class TravelController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'One travel request with its signed arrivals (its traveller, approver or an admin)' })
+  @ApiOperation({ summary: 'One travel request with its signed arrivals and departures (its traveller, approver or an admin)' })
   @ApiOkResponse({ type: TravelRequestDetailDto })
   @ApiForbiddenResponse({ description: 'Not the traveller, approver or an admin' })
   @ApiNotFoundResponse()
@@ -102,15 +102,15 @@ export class TravelController {
     return this.travel.cancel(user, id);
   }
 
-  @Post(':id/arrivals')
+  @Post(':id/sign-offs')
   @ApiOperation({
-    summary: 'Record arrival at a destination of an approved trip (its traveller only)',
+    summary: 'Record arriving at or leaving a destination of an approved trip (its traveller only)',
     description: 'Signed by the appointed authority there. The GPS position is where the signature was taken, if the device shared it.',
   })
-  @ApiCreatedResponse({ type: TravelArrivalDto })
+  @ApiCreatedResponse({ type: TravelSignOffDto })
   @ApiForbiddenResponse({ description: 'Not the traveller' })
   @ApiBadRequestResponse({ description: 'Request not approved, invalid fields or missing signature' })
-  addArrival(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: CreateTravelArrivalDto) {
-    return this.travel.addArrival(user, id, dto);
+  addSignOff(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: CreateTravelSignOffDto) {
+    return this.travel.addSignOff(user, id, dto);
   }
 }

@@ -1,16 +1,20 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import { TravelRequest } from './travel-request.entity.js';
 
-/** Arrival at a destination on an approved trip, signed off by the appointed authority there. */
-export const TravelArrivalSchema = defineEntity({
-  name: 'TravelArrival',
+export const SIGN_OFF_KINDS = ['arrival', 'departure'] as const;
+export type SignOffKind = (typeof SIGN_OFF_KINDS)[number];
+
+/** Arrival at or departure from a destination on an approved trip, signed by the appointed authority there. */
+export const TravelSignOffSchema = defineEntity({
+  name: 'TravelSignOff',
   properties: {
     id: p.integer().primary(),
     request: () => p.manyToOne(TravelRequest).deleteRule('cascade'),
+    kind: p.enum(SIGN_OFF_KINDS),
     place: p.string(),
     /** YYYY-MM-DD and HH:mm */
-    arrivalDate: p.string().length(10),
-    arrivalTime: p.string().length(5),
+    date: p.string().length(10),
+    time: p.string().length(5),
     authorityName: p.string(),
     authorityPhone: p.string().length(30),
     /** PNG data URL drawn on the traveller's screen. */
@@ -24,5 +28,5 @@ export const TravelArrivalSchema = defineEntity({
   },
 });
 
-export class TravelArrival extends TravelArrivalSchema.class {}
-TravelArrivalSchema.setClass(TravelArrival);
+export class TravelSignOff extends TravelSignOffSchema.class {}
+TravelSignOffSchema.setClass(TravelSignOff);

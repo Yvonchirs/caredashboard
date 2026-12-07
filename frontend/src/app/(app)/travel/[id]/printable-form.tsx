@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { TRAVEL_CODE_FIELDS, type TravelArrival, type TravelRequestDetail } from "@/lib/types";
-import { arrivalHeading, formatCoordinates } from "./arrival-ui";
+import { TRAVEL_CODE_FIELDS, type TravelRequestDetail, type TravelSignOff } from "@/lib/types";
+import { formatCoordinates } from "./sign-off-ui";
 
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -12,25 +12,27 @@ function Line({ children }: { children: ReactNode }) {
   return <p className="leading-8">{children}</p>;
 }
 
-function SignedArrival({ arrival, index }: { arrival: TravelArrival; index: number }) {
+function Signed({ signOff, authority }: { signOff: TravelSignOff; authority: string }) {
+  const { latitude, longitude, accuracy } = signOff;
   return (
     <div className="flex items-end justify-between gap-4 break-inside-avoid">
       <div className="space-y-0.5 leading-6">
         <p>
-          Date and time of arrival ({arrivalHeading(index).toLowerCase()}): <strong>{arrival.place}</strong>, Date:{" "}
-          <strong>{dmy(arrival.arrivalDate)}</strong> Time: <strong>{arrival.arrivalTime}</strong>
+          {signOff.kind === "arrival" ? "Date and time of arrival at" : "Date and time of departure from"}{" "}
+          <strong>{signOff.place}</strong>, Date: <strong>{dmy(signOff.date)}</strong> Time: <strong>{signOff.time}</strong>
         </p>
         <p>
-          Name and Signature of the appointed authority: <strong>{arrival.authorityName}</strong>, Tel. {arrival.authorityPhone}
+          Name and Signature of the appointed authority ({authority}): <strong>{signOff.authorityName}</strong>, Tel.{" "}
+          {signOff.authorityPhone}
         </p>
         <p className="text-[8.5pt] italic">
-          {arrival.latitude != null && arrival.longitude != null
-            ? `Signed online at GPS ${formatCoordinates(arrival.latitude, arrival.longitude)}${arrival.accuracy != null ? ` (±${Math.round(arrival.accuracy)} m)` : ""}`
+          {latitude != null && longitude != null
+            ? `Signed online at GPS ${formatCoordinates(latitude, longitude)}${accuracy != null ? ` (±${Math.round(accuracy)} m)` : ""}`
             : "Signed online (no GPS position recorded)"}
         </p>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element -- data URL */}
-      <img src={arrival.signature} alt="" className="h-14 w-40 shrink-0 border-b border-black object-contain" />
+      <img src={signOff.signature} alt="" className="h-14 w-40 shrink-0 border-b border-black object-contain" />
     </div>
   );
 }
@@ -38,6 +40,13 @@ function SignedArrival({ arrival, index }: { arrival: TravelArrival; index: numb
 /** Paper version of the travel authorization form (Appendix 14), shown only when printing. */
 export function PrintableForm({ request }: { request: TravelRequestDetail }) {
   const approved = request.status === "approved";
+  const arrivals = request.signOffs.filter(({ kind }) => kind === "arrival");
+  const departures = request.signOffs.filter(({ kind }) => kind === "departure");
+  const authorityFor = (signOff: TravelSignOff) => {
+    if (signOff.kind === "departure") return signOff === departures.at(-1) ? "last place of destination" : "place of departure";
+    const index = arrivals.indexOf(signOff);
+    return index === 0 ? "first place of destination" : `destination ${index + 1}`;
+  };
   return (
     <article className="hidden font-sans text-[11pt] text-black print:block">
       <header className="border-b-2 border-black pb-3 text-center">
@@ -111,9 +120,7 @@ export function PrintableForm({ request }: { request: TravelRequestDetail }) {
       </div>
 
       <div className="mt-6 space-y-3 border-t border-black pt-4">
-        {request.arrivals.length > 0 ? (
-          request.arrivals.map((arrival, index) => <SignedArrival key={arrival.id} arrival={arrival} index={index} />)
-        ) : (
+        {arrivals.length === 0 && (
           <>
             <Line>
               Date and time of arrival (place of destination): <Blank /> Date: <Blank className="min-w-24" /> Time:{" "}
@@ -124,12 +131,19 @@ export function PrintableForm({ request }: { request: TravelRequestDetail }) {
             </Line>
           </>
         )}
-        <Line>
-          Date and time of departure from <Blank /> Date: <Blank className="min-w-24" /> Time: <Blank className="min-w-16" />
-        </Line>
-        <Line>
-          Name &amp; Signature of the appointed authority (last place of destination): <Blank className="min-w-56" />
-        </Line>
+        {request.signOffs.map((signOff) => (
+          <Signed key={signOff.id} signOff={signOff} authority={authorityFor(signOff)} />
+        ))}
+        {departures.length === 0 && (
+          <>
+            <Line>
+              Date and time of departure from <Blank /> Date: <Blank className="min-w-24" /> Time: <Blank className="min-w-16" />
+            </Line>
+            <Line>
+              Name &amp; Signature of the appointed authority (last place of destination): <Blank className="min-w-56" />
+            </Line>
+          </>
+        )}
         <Line>
           Date and time of arrival at the initial place of departure (duty base): ___/___/_____ at <Blank className="min-w-16" />
         </Line>

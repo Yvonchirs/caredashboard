@@ -1,11 +1,12 @@
 "use client";
 
-import { LoaderCircle, LocateFixed, MapPinOff, Plus } from "lucide-react";
+import { LoaderCircle, LocateFixed, LogIn, LogOut, MapPinOff } from "lucide-react";
 import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
 import { SignaturePad } from "@/components/signature-pad";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { recordTravelArrival } from "@/lib/actions";
-import { formatCoordinates } from "./arrival-ui";
+import { recordTravelSignOff } from "@/lib/actions";
+import type { SignOffKind } from "@/lib/types";
+import { formatCoordinates } from "./sign-off-ui";
 
 type Location =
   | { status: "idle" }
@@ -21,40 +22,54 @@ function locationError(error: GeolocationPositionError) {
   return "The device couldn't find its location.";
 }
 
-export function ArrivalForm({
+const COPY = {
+  arrival: { verb: "arrival", Icon: LogIn },
+  departure: { verb: "departure", Icon: LogOut },
+} satisfies Record<SignOffKind, unknown>;
+
+export function SignOffForm({
   id,
-  defaultPlace,
+  places,
   today,
   now,
   minDate,
-  first,
+  arrivals,
+  suggested,
 }: {
   id: number;
-  defaultPlace: string;
+  /** Prefilled place for each kind. */
+  places: Record<SignOffKind, string>;
   today: string;
   now: string;
   minDate: string;
-  first: boolean;
+  /** Arrivals recorded so far, to title the next one. */
+  arrivals: number;
+  /** What the traveller most likely records next. */
+  suggested: SignOffKind;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [open, setOpen] = useState(first);
+  const first = arrivals === 0 && suggested === "arrival";
+  const [kind, setKind] = useState<SignOffKind | null>(first ? "arrival" : null);
   const [padKey, setPadKey] = useState(0);
   const [signature, setSignature] = useState<string | null>(null);
   const [location, setLocation] = useState<Location>({ status: "idle" });
   const [missingSignature, setMissingSignature] = useState(false);
   const [submitting, startTransition] = useTransition();
 
-  const [state, dispatch] = useActionState(async (previous: Awaited<ReturnType<typeof recordTravelArrival>>, formData: FormData) => {
-    const result = await recordTravelArrival(id, previous, formData);
-    if (result?.success) {
-      formRef.current?.reset();
-      setSignature(null);
-      setLocation({ status: "idle" });
-      setPadKey((key) => key + 1);
-      setOpen(false);
-    }
+  const [state, dispatch] = useActionState(async (previous: Awaited<ReturnType<typeof recordTravelSignOff>>, formData: FormData) => {
+    const result = await recordTravelSignOff(id, previous, formData);
+    if (result?.success) close();
     return result;
   }, undefined);
+
+  function close() {
+    formRef.current?.reset();
+    setSignature(null);
+    setLocation({ status: "idle" });
+    setMissingSignature(false);
+    setPadKey((key) => key + 1);
+    setKind(null);
+  }
 
   function locate() {
     if (!("geolocation" in navigator)) {
@@ -86,34 +101,51 @@ export function ArrivalForm({
     startTransition(() => dispatch(formData));
   }
 
-  if (!open) {
+  if (!kind) {
+    const order: SignOffKind[] = suggested === "departure" ? ["departure", "arrival"] : ["arrival", "departure"];
     return (
       <div className="space-y-3">
         {state?.success && <Alert tone="success">{state.success}</Alert>}
-        <Button variant="secondary" onClick={() => setOpen(true)}>
-          <Plus aria-hidden />
-          Record another arrival
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {order.map((option, index) => {
+            const { Icon } = COPY[option];
+            return (
+              <Button key={option} variant={index === 0 ? "primary" : "secondary"} onClick={() => setKind(option)}>
+                <Icon aria-hidden />
+                Record {option === "arrival" && arrivals > 0 ? "another arrival" : option}
+              </Button>
+            );
+          })}
+        </div>
       </div>
     );
   }
+
+  const { verb } = COPY[kind];
+  const title =
+    kind === "departure"
+      ? "Departure from the destination"
+      : arrivals === 0
+        ? "Arrival at the first place of destination"
+        : "Arrival at the next destination";
 
   const located = location.status === "located" ? location : null;
 
   return (
     <form ref={formRef} onSubmit={submit} className="space-y-5 border-t border-line pt-5">
-      <h3 className="font-headline text-xl">{first ? "Arrival at the first place of destination" : "Arrival at the next destination"}</h3>
+      <h3 className="font-headline text-xl">{title}</h3>
+      <input type="hidden" name="kind" value={kind} />
       {state?.error && <Alert tone="error">{state.error}</Alert>}
 
       <Field label="Place of destination" htmlFor="place">
-        <Input id="place" name="place" required minLength={2} maxLength={160} defaultValue={first ? defaultPlace : undefined} />
+        <Input id="place" name="place" required minLength={2} maxLength={160} defaultValue={places[kind]} key={kind} />
       </Field>
       <div className="grid gap-5 sm:grid-cols-[1fr_9rem]">
-        <Field label="Date of arrival" htmlFor="arrivalDate">
-          <Input id="arrivalDate" name="arrivalDate" type="date" required min={minDate} defaultValue={today} />
+        <Field label={`Date of ${verb}`} htmlFor="date">
+          <Input id="date" name="date" type="date" required min={minDate} defaultValue={today} />
         </Field>
-        <Field label="Time" htmlFor="arrivalTime">
-          <Input id="arrivalTime" name="arrivalTime" type="time" required defaultValue={now} />
+        <Field label="Time" htmlFor="time">
+          <Input id="time" name="time" type="time" required defaultValue={now} />
         </Field>
       </div>
 
@@ -193,10 +225,10 @@ export function ArrivalForm({
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={submitting || location.status === "locating"}>
           {submitting && <LoaderCircle className="animate-spin" aria-hidden />}
-          {submitting ? "Saving" : "Save arrival"}
+          {submitting ? "Saving" : `Save ${verb}`}
         </Button>
         {!first && (
-          <Button variant="ghost" onClick={() => setOpen(false)}>
+          <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
         )}

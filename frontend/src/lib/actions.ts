@@ -358,18 +358,20 @@ export async function cancelTravelRequest(id: number): Promise<FormState> {
   return { success: "Request cancelled." };
 }
 
-export async function recordTravelArrival(id: number, _state: FormState, formData: FormData): Promise<FormState> {
+export async function recordTravelSignOff(id: number, _state: FormState, formData: FormData): Promise<FormState> {
   const coordinate = (name: string) => {
     const value = Number.parseFloat(text(formData, name));
     return Number.isFinite(value) ? value : undefined;
   };
+  const kind = text(formData, "kind");
   try {
-    await api(`/travel-requests/${id}/arrivals`, {
+    await api(`/travel-requests/${id}/sign-offs`, {
       method: "POST",
       body: {
+        kind,
         place: text(formData, "place"),
-        arrivalDate: text(formData, "arrivalDate"),
-        arrivalTime: text(formData, "arrivalTime"),
+        date: text(formData, "date"),
+        time: text(formData, "time"),
         authorityName: text(formData, "authorityName"),
         authorityPhone: text(formData, "authorityPhone"),
         signature: text(formData, "signature"),
@@ -382,5 +384,5 @@ export async function recordTravelArrival(id: number, _state: FormState, formDat
     return { error: errorMessage(error) };
   }
   revalidatePath(`/travel/${id}`);
-  return { success: "Arrival recorded." };
+  return { success: kind === "departure" ? "Departure recorded." : "Arrival recorded." };
 }

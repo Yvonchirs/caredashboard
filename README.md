@@ -32,7 +32,7 @@ Line managers for travel approval: Jean Claude (`jean@`) manages Aline, Eric, Pa
 
 - **Visitors (no sign-in):** view the board by day or week, navigate between dates, open activity details and photos.
 - **Staff:** log activities (date, time, location, details, up to 6 photos) for the projects they're assigned to, and manage their own entries.
-- **Travel:** any signed-in user can request travel authorization (the CARE Appendix 14 form: destination, purpose, dates, accounting codes). It goes to their line manager, who approves or rejects it with a note; once approved, the traveller records each arrival: place, date and time, and the name, phone and drawn signature (mouse or finger) of the appointed authority there, with the GPS position where they signed. Signed arrivals appear on the printable form; departure sign-offs are still on paper.
+- **Travel:** any signed-in user can request travel authorization (the CARE Appendix 14 form: destination, purpose, dates, accounting codes). It goes to their line manager, who approves or rejects it with a note; once approved, the traveller records each arrival and departure: place, date and time, and the name, phone and drawn signature (mouse or finger) of the appointed authority there, with the GPS position where they signed. Signed arrivals and departures appear on the printable form; the return to the duty base is still signed on paper.
 - **Admins:** everything staff can do, plus create/edit/archive projects, create users, assign roles, line managers and project access, reset passwords (one-time password, changed at next sign-in) and activate or deactivate accounts.
 
 ## Email

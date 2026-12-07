@@ -7,8 +7,8 @@ import { APP_TIME_ZONE, formatLongDate, todayIso } from "@/lib/dates";
 import { requireUser } from "@/lib/session";
 import { TRAVEL_CODE_FIELDS, type TravelRequestDetail } from "@/lib/types";
 import { TravelStatusBadge } from "../travel-ui";
-import { ArrivalForm } from "./arrival-form";
-import { ArrivalCard } from "./arrival-ui";
+import { SignOffForm } from "./sign-off-form";
+import { SignOffCard, signOffLabels } from "./sign-off-ui";
 import { CancelRequestButton, DecisionForm, PrintButton } from "./travel-request-actions";
 import { PrintableForm } from "./printable-form";
 
@@ -42,6 +42,10 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
   const isApprover = request.approver.id === user.id;
   const pending = request.status === "pending";
   const approved = request.status === "approved";
+  const labels = signOffLabels(request.signOffs);
+  const arrivals = request.signOffs.filter(({ kind }) => kind === "arrival");
+  const lastArrival = arrivals.at(-1);
+  const last = request.signOffs.at(-1);
   const codes = TRAVEL_CODE_FIELDS.filter(({ key }) => request[key]);
   const now = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE }).format(
     new Date(),
@@ -102,32 +106,33 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
             </section>
 
             {approved && (
-              <section aria-labelledby="arrivals-heading" className="border-t-4 border-brand bg-surface px-5 pb-5 sm:px-7">
-                <h2 id="arrivals-heading" className="pt-5 font-headline text-2xl">
-                  Arrival sign-offs
+              <section aria-labelledby="sign-offs-heading" className="border-t-4 border-brand bg-surface px-5 pb-5 sm:px-7">
+                <h2 id="sign-offs-heading" className="pt-5 font-headline text-2xl">
+                  Arrival and departure sign-offs
                 </h2>
                 <p className="mt-1 mb-4 text-sm text-ink-muted">
                   {isTraveller
-                    ? "On arrival, ask the appointed authority at each destination to fill this in and sign on your phone or laptop."
+                    ? "When you arrive at or leave a destination, ask the appointed authority there to fill this in and sign on your phone or laptop."
                     : "Signed by the appointed authority at each destination, with the GPS position where they signed."}
                 </p>
-                {request.arrivals.length > 0 ? (
+                {request.signOffs.length > 0 ? (
                   <ol className="mb-4">
-                    {request.arrivals.map((arrival, index) => (
-                      <ArrivalCard key={arrival.id} arrival={arrival} index={index} />
+                    {request.signOffs.map((signOff, index) => (
+                      <SignOffCard key={signOff.id} signOff={signOff} label={labels[index]} />
                     ))}
                   </ol>
                 ) : (
-                  !isTraveller && <p className="border-t border-line py-4 text-sm text-ink-subtle">No arrivals recorded yet.</p>
+                  !isTraveller && <p className="border-t border-line py-4 text-sm text-ink-subtle">Nothing signed yet.</p>
                 )}
                 {isTraveller && (
-                  <ArrivalForm
+                  <SignOffForm
                     id={request.id}
-                    defaultPlace={request.destination}
+                    places={{ arrival: arrivals.length === 0 ? request.destination : "", departure: lastArrival?.place ?? request.destination }}
                     today={todayIso()}
                     now={now}
                     minDate={request.departureDate}
-                    first={request.arrivals.length === 0}
+                    arrivals={arrivals.length}
+                    suggested={last?.kind === "arrival" ? "departure" : "arrival"}
                   />
                 )}
               </section>
@@ -161,7 +166,7 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
             {isApprover && pending && <DecisionForm id={request.id} traveller={request.traveller.name} />}
             {approved && (
               <p className="text-xs text-ink-subtle">
-                Arrivals signed here are printed on the form. Departure sign-offs are still signed on paper.
+                Arrivals and departures signed here are printed on the form. The return to the duty base is still signed on paper.
               </p>
             )}
           </aside>
