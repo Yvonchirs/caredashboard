@@ -20,6 +20,8 @@ export interface User {
   /** May see who is working where by name. Always true for admins. */
   canSeeWorkStatus: boolean;
   projects: ProjectRef[];
+  /** Line manager who approves travel requests. */
+  manager: StaffRef | null;
   createdAt: string;
 }
 
@@ -131,3 +133,36 @@ export interface MyWorkStatusDay {
   date: string;
   status: WorkStatus | null;
 }
+
+export type TravelStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+/** Accounting codes on the travel authorization form, in the template's order. */
+export const TRAVEL_CODE_FIELDS = [
+  { key: "businessUnit", label: "Business Unit", hint: "Country Office or CI HQ Office" },
+  { key: "account", label: "Account", hint: "Pamodzi Account" },
+  { key: "deptId", label: "Dept ID", hint: "Main office / Sub-office" },
+  { key: "fundCode", label: "Fund Code", hint: "Agreement or Award Number" },
+  { key: "projectId", label: "Project ID", hint: "Pamodzi Projects" },
+  { key: "activityId", label: "Activity ID", hint: "Budget Line Item" },
+  { key: "sourceType", label: "Source Type", hint: "CARE Activity or Task" },
+  { key: "category", label: "Category", hint: "Sub-Analysis, Employee ID, etc." },
+] as const;
+
+export type TravelCodeField = (typeof TRAVEL_CODE_FIELDS)[number]["key"];
+
+export type TravelRequest = {
+  id: number;
+  traveller: StaffRef;
+  approver: StaffRef;
+  destination: string;
+  purpose: string;
+  departureDate: string;
+  departureTime: string | null;
+  returnDate: string;
+  returnTime: string | null;
+  comments: string | null;
+  status: TravelStatus;
+  decisionComment: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+} & Record<TravelCodeField, string | null>;

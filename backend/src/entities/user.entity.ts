@@ -25,6 +25,8 @@ export const UserSchema = defineEntity({
     /** Lifetime the current token was issued with, used to throttle repeat requests. */
     resetTokenHours: p.integer().nullable().hidden(),
     projects: () => p.manyToMany(Project).owner(),
+    /** Line manager who approves this user's travel requests. */
+    manager: () => p.manyToOne(User).nullable().deleteRule('set null'),
     createdAt: p.datetime().onCreate(() => new Date()),
   },
 });

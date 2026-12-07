@@ -1,0 +1,97 @@
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { AuthGuard } from '../auth/auth.guard.js';
+import { CurrentUser } from '../common/current-user.decorator.js';
+import { Roles } from '../common/roles.decorator.js';
+import type { User } from '../entities/index.js';
+import { CreateTravelRequestDto, TravelDecisionDto, TravelRequestDto } from './travel.dto.js';
+import { TravelService } from './travel.service.js';
+
+@ApiTags('Travel requests')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: 'Not signed in' })
+@Controller('travel-requests')
+@UseGuards(AuthGuard)
+export class TravelController {
+  constructor(private readonly travel: TravelService) {}
+
+  @Get('mine')
+  @ApiOperation({ summary: "The signed-in user's own travel requests, pending first" })
+  @ApiOkResponse({ type: [TravelRequestDto] })
+  mine(@CurrentUser() user: User) {
+    return this.travel.mine(user);
+  }
+
+  @Get('approvals')
+  @ApiOperation({ summary: 'Travel requests the signed-in user approves as line manager, pending first' })
+  @ApiOkResponse({ type: [TravelRequestDto] })
+  approvals(@CurrentUser() user: User) {
+    return this.travel.toApprove(user);
+  }
+
+  @Get()
+  @Roles(['admin'])
+  @ApiOperation({ summary: 'Every travel request (admins only)' })
+  @ApiOkResponse({ type: [TravelRequestDto] })
+  @ApiForbiddenResponse({ description: 'Admin role required' })
+  all() {
+    return this.travel.all();
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'One travel request (its traveller, approver or an admin)' })
+  @ApiOkResponse({ type: TravelRequestDto })
+  @ApiForbiddenResponse({ description: 'Not the traveller, approver or an admin' })
+  @ApiNotFoundResponse()
+  findOne(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number) {
+    return this.travel.findOne(user, id);
+  }
+
+  @Post()
+  @ApiOperation({ summary: "Submit a travel authorization request to the signed-in user's line manager" })
+  @ApiCreatedResponse({ type: TravelRequestDto })
+  @ApiBadRequestResponse({ description: 'Invalid dates, or no line manager is set' })
+  create(@CurrentUser() user: User, @Body() dto: CreateTravelRequestDto) {
+    return this.travel.create(user, dto);
+  }
+
+  @Post(':id/approve')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Approve a pending request (its approver only)' })
+  @ApiOkResponse({ type: TravelRequestDto })
+  @ApiForbiddenResponse({ description: 'Not the approver' })
+  @ApiBadRequestResponse({ description: 'Request is no longer pending' })
+  approve(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: TravelDecisionDto) {
+    return this.travel.decide(user, id, true, dto.comment);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Reject a pending request (its approver only)' })
+  @ApiOkResponse({ type: TravelRequestDto })
+  @ApiForbiddenResponse({ description: 'Not the approver' })
+  @ApiBadRequestResponse({ description: 'Request is no longer pending' })
+  reject(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: TravelDecisionDto) {
+    return this.travel.decide(user, id, false, dto.comment);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Withdraw a pending request (its traveller only)' })
+  @ApiOkResponse({ type: TravelRequestDto })
+  @ApiForbiddenResponse({ description: 'Not the traveller' })
+  @ApiBadRequestResponse({ description: 'Request is no longer pending' })
+  cancel(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number) {
+    return this.travel.cancel(user, id);
+  }
+}

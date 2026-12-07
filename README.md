@@ -26,11 +26,14 @@ npm run dev              # App on http://localhost:3000
 | Admin | `admin@care.org.rw` | `Admin@12345` |
 | Staff | `aline@care.org.rw`, `jean@care.org.rw`, `diane@care.org.rw`, … | `Staff@12345` |
 
+Line managers for travel approval: Jean Claude (`jean@`) manages Aline, Eric, Patrick and Emmanuel; Grace (`grace@`) manages Diane and Clarisse; both report to the admin. Aline has a travel request waiting for Jean Claude.
+
 ## Roles
 
 - **Visitors (no sign-in):** view the board by day or week, navigate between dates, open activity details and photos.
 - **Staff:** log activities (date, time, location, details, up to 6 photos) for the projects they're assigned to, and manage their own entries.
-- **Admins:** everything staff can do, plus create/edit/archive projects, create users, assign roles and project access, reset passwords (one-time password, changed at next sign-in) and activate or deactivate accounts.
+- **Travel:** any signed-in user can request travel authorization (the CARE Appendix 14 form: destination, purpose, dates, accounting codes). It goes to their line manager, who approves or rejects it with a note; an approved form can be printed for the arrival and departure sign-offs.
+- **Admins:** everything staff can do, plus create/edit/archive projects, create users, assign roles, line managers and project access, reset passwords (one-time password, changed at next sign-in) and activate or deactivate accounts.
 
 ## Email
 

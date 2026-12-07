@@ -28,6 +28,8 @@ export class UserDto {
   canSeeWorkStatus: boolean;
   @ApiProperty({ type: [ProjectRefDto], description: 'Projects the user may log activities for' })
   projects: ProjectRefDto[];
+  @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Line manager who approves travel requests' })
+  manager: StaffRefDto | null;
   @ApiProperty() createdAt: Date;
 }
 
@@ -68,6 +70,11 @@ export class CreateUserDto {
   @IsOptional()
   @IsBoolean()
   canSeeWorkStatus?: boolean;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'Line manager (user id) who approves their travel requests; null clears it' })
+  @IsOptional()
+  @IsInt()
+  managerId?: number | null;
 }
 
 export class UpdateUserDto extends PartialType(CreateUserDto) {

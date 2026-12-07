@@ -1,0 +1,134 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { Alert, PageHeader } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { formatLongDate } from "@/lib/dates";
+import { requireUser } from "@/lib/session";
+import { TRAVEL_CODE_FIELDS, type TravelRequest } from "@/lib/types";
+import { TravelStatusBadge } from "../travel-ui";
+import { CancelRequestButton, DecisionForm, PrintButton } from "./travel-request-actions";
+import { PrintableForm } from "./printable-form";
+
+export const metadata: Metadata = { title: "Travel request" };
+
+async function loadRequest(id: string) {
+  if (!/^\d+$/.test(id)) notFound();
+  try {
+    return await api<TravelRequest>(`/travel-requests/${id}`);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) notFound();
+    throw error;
+  }
+}
+
+const when = (date: string, time: string | null) => `${formatLongDate(date)}${time ? ` at ${time}` : ""}`;
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 py-3 sm:grid-cols-[12rem_1fr] sm:gap-4">
+      <dt className="text-sm font-bold text-ink-muted">{label}</dt>
+      <dd className="text-[15px] whitespace-pre-line">{children}</dd>
+    </div>
+  );
+}
+
+export default async function TravelRequestPage({ params, searchParams }: PageProps<"/travel/[id]">) {
+  const [user, { id }, query] = await Promise.all([requireUser(), params, searchParams]);
+  const request = await loadRequest(id);
+  const isTraveller = request.traveller.id === user.id;
+  const isApprover = request.approver.id === user.id;
+  const pending = request.status === "pending";
+  const codes = TRAVEL_CODE_FIELDS.filter(({ key }) => request[key]);
+
+  return (
+    <>
+      <div className="space-y-8 print:hidden">
+        <PageHeader
+          eyebrow={`Travel request #${request.id}`}
+          title={request.destination}
+          actions={
+            <>
+              <PrintButton />
+              {isTraveller && pending && <CancelRequestButton id={request.id} />}
+            </>
+          }
+        />
+
+        {query.submitted && pending && (
+          <Alert tone="success">Request submitted. {request.approver.name} has been asked to approve it.</Alert>
+        )}
+
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="space-y-8">
+            <section aria-labelledby="trip-heading" className="border-t-4 border-navy bg-surface px-5 pb-2 sm:px-7">
+              <h2 id="trip-heading" className="pt-5 font-headline text-2xl">
+                The trip
+              </h2>
+              <dl className="mt-2 divide-y divide-line">
+                <Row label="Traveller">
+                  {request.traveller.name}
+                  {request.traveller.jobTitle && <span className="text-ink-muted"> · {request.traveller.jobTitle}</span>}
+                </Row>
+                <Row label="Destination">{request.destination}</Row>
+                <Row label="Purpose">{request.purpose}</Row>
+                <Row label="Departure">{when(request.departureDate, request.departureTime)}</Row>
+                <Row label="Expected return">{when(request.returnDate, request.returnTime)}</Row>
+                {request.comments && <Row label="Comments">{request.comments}</Row>}
+              </dl>
+            </section>
+
+            <section aria-labelledby="codes-heading" className="border-t-4 border-navy bg-surface px-5 pb-2 sm:px-7">
+              <h2 id="codes-heading" className="pt-5 font-headline text-2xl">
+                Charge expenses to
+              </h2>
+              {codes.length === 0 ? (
+                <p className="py-4 text-sm text-ink-subtle">No accounting codes given.</p>
+              ) : (
+                <dl className="mt-2 divide-y divide-line">
+                  {codes.map(({ key, label }) => (
+                    <Row key={key} label={label}>
+                      <span className="font-mono text-sm">{request[key]}</span>
+                    </Row>
+                  ))}
+                </dl>
+              )}
+            </section>
+          </div>
+
+          <aside aria-labelledby="approval-heading" className="space-y-4 border-t-4 border-brand bg-surface p-5 sm:p-7">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="approval-heading" className="font-headline text-2xl">
+                Approval
+              </h2>
+              <TravelStatusBadge status={request.status} />
+            </div>
+            <p className="text-sm text-ink-muted">
+              {pending ? "Waiting for " : request.status === "cancelled" ? "Was waiting for " : "Decided by "}
+              <span className="font-bold text-ink">{request.approver.name}</span>
+              {request.approver.jobTitle && `, ${request.approver.jobTitle}`}
+              {request.decidedAt && (
+                <>
+                  {" "}on{" "}
+                  {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "Africa/Kigali" }).format(
+                    new Date(request.decidedAt),
+                  )}
+                </>
+              )}
+              .
+            </p>
+            {request.decisionComment && (
+              <blockquote className="border-l-4 border-line-strong pl-3 text-sm whitespace-pre-line">{request.decisionComment}</blockquote>
+            )}
+            {isApprover && pending && <DecisionForm id={request.id} traveller={request.traveller.name} />}
+            {request.status === "approved" && (
+              <p className="text-xs text-ink-subtle">Print the form to carry it on the trip for the arrival and departure sign-offs.</p>
+            )}
+          </aside>
+        </div>
+      </div>
+
+      <PrintableForm request={request} />
+    </>
+  );
+}

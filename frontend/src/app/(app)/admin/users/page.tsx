@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Badge, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { requireAdmin } from "@/lib/session";
-import type { Project, User } from "@/lib/types";
+import type { Project, StaffRef, User } from "@/lib/types";
 import { NewUserButton, UserActions } from "./user-dialogs";
 
 export const metadata: Metadata = { title: "Users" };
@@ -11,6 +11,7 @@ export default async function UsersPage() {
   const admin = await requireAdmin();
   const [users, projects] = await Promise.all([api<User[]>("/users"), api<Project[]>("/projects")]);
   const activeProjects = projects.filter((project) => project.isActive);
+  const staff: StaffRef[] = users.filter((user) => user.isActive).map(({ id, name, jobTitle }) => ({ id, name, jobTitle }));
 
   return (
     <div className="space-y-6">
@@ -18,7 +19,7 @@ export default async function UsersPage() {
         eyebrow="Administration"
         title="Users"
         description="Create accounts, choose which projects each person can log activities for, and manage access."
-        actions={<NewUserButton projects={activeProjects} />}
+        actions={<NewUserButton projects={activeProjects} staff={staff} />}
       />
 
       <div className="overflow-x-auto rounded-md border border-line bg-surface">
@@ -44,6 +45,7 @@ export default async function UsersPage() {
                     {user.email}
                     {user.jobTitle && ` · ${user.jobTitle}`}
                   </p>
+                  {user.manager && <p className="text-xs text-ink-subtle">Reports to {user.manager.name}</p>}
                 </td>
                 <td className="px-5 py-3.5">
                   <div className="flex flex-wrap gap-1">
@@ -77,7 +79,7 @@ export default async function UsersPage() {
                   )}
                 </td>
                 <td className="px-5 py-3.5 text-right">
-                  <UserActions user={user} projects={activeProjects} isSelf={user.id === admin.id} />
+                  <UserActions user={user} projects={activeProjects} staff={staff} isSelf={user.id === admin.id} />
                 </td>
               </tr>
             ))}

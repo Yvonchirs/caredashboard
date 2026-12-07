@@ -36,3 +36,26 @@ export function resetEmail(name: string, to: string, link: string, hours: number
   );
   return { to, subject: 'Reset your Activity Board password', text, html };
 }
+
+export function travelRequestEmail(to: string, managerName: string, travellerName: string, summary: string, link: string): MailMessage {
+  const { html, text } = layout(
+    'Travel request to approve',
+    `Hi ${managerName.split(' ')[0]}, ${travellerName} has asked for travel authorization: ${summary}. Please review it and approve or reject it.`,
+    link,
+    'Review the request',
+    'You get this email because you are their line manager on the Activity Board.',
+  );
+  return { to, subject: `Travel request from ${travellerName}`, text, html };
+}
+
+export function travelDecisionEmail(to: string, travellerName: string, approved: boolean, approverName: string, summary: string, link: string): MailMessage {
+  const verb = approved ? 'approved' : 'rejected';
+  const { html, text } = layout(
+    `Travel request ${verb}`,
+    `Hi ${travellerName.split(' ')[0]}, ${approverName} has ${verb} your travel request: ${summary}.`,
+    link,
+    'View the request',
+    approved ? 'You can print the signed-off form from the request page.' : 'The request page shows the reason, if one was given.',
+  );
+  return { to, subject: `Your travel request was ${verb}`, text, html };
+}

@@ -1,5 +1,6 @@
+import { wrap } from '@mikro-orm/core';
 import { computeActivityStatus } from './date.util.js';
-import type { Activity, Notice, Project, User } from '../entities/index.js';
+import type { Activity, Notice, Project, TravelRequest, User } from '../entities/index.js';
 
 export function serializeUser(user: User) {
   return {
@@ -15,6 +16,7 @@ export function serializeUser(user: User) {
     projects: user.projects.isInitialized()
       ? user.projects.getItems().map((p) => ({ id: p.id, name: p.name, code: p.code }))
       : [],
+    manager: user.manager && wrap(user.manager).isInitialized() ? serializeStaffRef(user.manager) : null,
     createdAt: user.createdAt,
   };
 }
@@ -64,5 +66,32 @@ export function serializeNotice(notice: Notice, date = notice.date) {
     recurUntil: notice.recurUntil ?? null,
     author: serializeStaffRef(notice.author),
     createdAt: notice.createdAt,
+  };
+}
+
+export function serializeTravelRequest(request: TravelRequest) {
+  return {
+    id: request.id,
+    traveller: serializeStaffRef(request.traveller),
+    approver: serializeStaffRef(request.approver),
+    destination: request.destination,
+    purpose: request.purpose,
+    departureDate: request.departureDate,
+    departureTime: request.departureTime ?? null,
+    returnDate: request.returnDate,
+    returnTime: request.returnTime ?? null,
+    businessUnit: request.businessUnit ?? null,
+    account: request.account ?? null,
+    deptId: request.deptId ?? null,
+    fundCode: request.fundCode ?? null,
+    projectId: request.projectId ?? null,
+    activityId: request.activityId ?? null,
+    sourceType: request.sourceType ?? null,
+    category: request.category ?? null,
+    comments: request.comments ?? null,
+    status: request.status,
+    decisionComment: request.decisionComment ?? null,
+    decidedAt: request.decidedAt ?? null,
+    createdAt: request.createdAt,
   };
 }

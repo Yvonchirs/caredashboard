@@ -2,7 +2,7 @@ import type { EntityManager } from '@mikro-orm/core';
 import { Seeder } from '@mikro-orm/seeder';
 import { addDays, toIsoDate } from '../common/date.util.js';
 import { hashPassword } from '../common/password.util.js';
-import { Activity, Notice, Project, User, WORK_STATUSES, WorkStatus } from '../entities/index.js';
+import { Activity, Notice, Project, TravelRequest, User, WORK_STATUSES, WorkStatus } from '../entities/index.js';
 
 export const SEED_ADMIN = { email: 'admin@care.org.rw', password: 'Admin@12345' };
 export const SEED_STAFF_PASSWORD = 'Staff@12345';
@@ -87,7 +87,7 @@ export class DatabaseSeeder extends Seeder {
       isActive: false,
     });
 
-    em.create(User, {
+    const admin = em.create(User, {
       name: 'System Administrator',
       email: SEED_ADMIN.email,
       jobTitle: 'IT Officer',
@@ -175,5 +175,59 @@ export class DatabaseSeeder extends Seeder {
         em.create(WorkStatus, { user: member.user, date, status: WORK_STATUSES[(i + offset * 2) % WORK_STATUSES.length] });
       }
     }
+
+    // Line managers approve travel: Jean Claude leads the field team, Grace the M&E and health staff.
+    const byFirstName = (first: string) => staff.find((member) => member.user.name.startsWith(first))!.user;
+    const jeanClaude = byFirstName('Jean');
+    const grace = byFirstName('Grace');
+    jeanClaude.manager = admin;
+    grace.manager = admin;
+    for (const first of ['Aline', 'Eric', 'Patrick', 'Emmanuel']) byFirstName(first).manager = jeanClaude;
+    for (const first of ['Diane', 'Clarisse']) byFirstName(first).manager = grace;
+
+    const codes = { businessUnit: 'RWA01', account: '542200', deptId: 'RW 0001' };
+    em.create(TravelRequest, {
+      ...codes,
+      traveller: byFirstName('Aline'),
+      approver: jeanClaude,
+      destination: 'Nyamagabe District',
+      purpose: 'Follow up business skills training and coach women-led enterprises in Kitabi and Gasaka sectors.',
+      departureDate: addDays(today, 3),
+      departureTime: '07:00',
+      returnDate: addDays(today, 5),
+      returnTime: '18:00',
+      fundCode: 'CA792',
+      projectId: 'CCANRW0012',
+      activityId: '3.8',
+    });
+    em.create(TravelRequest, {
+      ...codes,
+      traveller: byFirstName('Eric'),
+      approver: jeanClaude,
+      destination: 'Nyaruguru District',
+      purpose: 'Co-facilitate the climate-smart farming field school in Kibeho Sector.',
+      departureDate: addDays(monday, 1),
+      departureTime: '06:30',
+      returnDate: addDays(monday, 3),
+      returnTime: '19:00',
+      projectId: 'CCANRW0031',
+      status: 'approved',
+      decisionComment: 'Approved. Share the training report when you are back.',
+      decidedAt: new Date(),
+    });
+    em.create(TravelRequest, {
+      ...codes,
+      traveller: byFirstName('Diane'),
+      approver: grace,
+      destination: 'Kayonza District',
+      purpose: 'Data quality audit of antenatal care outreach records.',
+      departureDate: addDays(today, 1),
+      departureTime: '08:00',
+      returnDate: addDays(today, 1),
+      returnTime: '17:00',
+      status: 'rejected',
+      decisionComment: 'Please move this to next week, after the Q3 reports are in.',
+      decidedAt: new Date(),
+    });
   }
 }

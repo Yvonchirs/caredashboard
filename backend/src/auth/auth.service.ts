@@ -14,7 +14,7 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
-    const user = await this.em.findOne(User, { email: email.toLowerCase() }, { populate: ['projects'] });
+    const user = await this.em.findOne(User, { email: email.toLowerCase() }, { populate: ['projects', 'manager'] });
     if (!user || !(await verifyPassword(password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }

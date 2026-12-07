@@ -8,6 +8,7 @@ import type { UserRole } from "@/lib/types";
 const LINKS: { href: string; label: string; roles?: UserRole[]; notices?: boolean }[] = [
   { href: "/", label: "Board" },
   { href: "/workspace", label: "My activities" },
+  { href: "/travel", label: "Travel" },
   { href: "/notices", label: "Deadlines & notices", notices: true },
   { href: "/admin/projects", label: "Projects", roles: ["admin"] },
   { href: "/admin/users", label: "Users", roles: ["admin"] },

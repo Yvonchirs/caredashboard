@@ -6,9 +6,9 @@ import { Dialog } from "@/components/dialog";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { createUser, resetUserPassword, setUserActive, updateUser } from "@/lib/actions";
-import type { FormState, Project, User } from "@/lib/types";
+import type { FormState, Project, StaffRef, User } from "@/lib/types";
 
-export function NewUserButton({ projects }: { projects: Project[] }) {
+export function NewUserButton({ projects, staff }: { projects: Project[]; staff: StaffRef[] }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
 
@@ -24,13 +24,13 @@ export function NewUserButton({ projects }: { projects: Project[] }) {
         New user
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} title="New user" description="They'll set their own password when they first sign in.">
-        <CreateUserForm key={key} projects={projects} onClose={() => setOpen(false)} />
+        <CreateUserForm key={key} projects={projects} staff={staff} onClose={() => setOpen(false)} />
       </Dialog>
     </>
   );
 }
 
-function CreateUserForm({ projects, onClose }: { projects: Project[]; onClose: () => void }) {
+function CreateUserForm({ projects, staff, onClose }: { projects: Project[]; staff: StaffRef[]; onClose: () => void }) {
   const [state, action] = useActionState(createUser, undefined);
 
   if (state?.secret) {
@@ -39,7 +39,7 @@ function CreateUserForm({ projects, onClose }: { projects: Project[]; onClose: (
   return (
     <form action={action} className="space-y-5">
       {state?.error && <Alert tone="error">{state.error}</Alert>}
-      <UserFields projects={projects} />
+      <UserFields projects={projects} staff={staff} />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="secondary" onClick={onClose}>
           Cancel
@@ -50,7 +50,7 @@ function CreateUserForm({ projects, onClose }: { projects: Project[]; onClose: (
   );
 }
 
-function UserFields({ user, projects, isSelf }: { user?: User; projects: Project[]; isSelf?: boolean }) {
+function UserFields({ user, projects, staff, isSelf }: { user?: User; projects: Project[]; staff: StaffRef[]; isSelf?: boolean }) {
   const [role, setRole] = useState(user?.role ?? "staff");
   const [canPostNotices, setCanPostNotices] = useState(user?.role === "staff" && user.canPostNotices);
   const [canSeeWorkStatus, setCanSeeWorkStatus] = useState(user?.role === "staff" && user.canSeeWorkStatus);
@@ -84,6 +84,19 @@ function UserFields({ user, projects, isSelf }: { user?: User; projects: Project
           {isSelf && <input type="hidden" name="role" value={role} />}
         </Field>
       </div>
+      <Field label="Line manager" htmlFor="managerId" hint="Approves their travel requests.">
+        <Select id="managerId" name="managerId" defaultValue={user?.manager?.id ?? ""}>
+          <option value="">No manager</option>
+          {staff
+            .filter((person) => person.id !== user?.id)
+            .map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+                {person.jobTitle ? ` · ${person.jobTitle}` : ""}
+              </option>
+            ))}
+        </Select>
+      </Field>
 
       <fieldset>
         <legend className="text-sm font-bold">Project access</legend>
@@ -150,7 +163,7 @@ function UserFields({ user, projects, isSelf }: { user?: User; projects: Project
   );
 }
 
-export function UserActions({ user, projects, isSelf }: { user: User; projects: Project[]; isSelf: boolean }) {
+export function UserActions({ user, projects, staff, isSelf }: { user: User; projects: Project[]; staff: StaffRef[]; isSelf: boolean }) {
   const [dialog, setDialog] = useState<"edit" | "reset" | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState<FormState>();
@@ -234,7 +247,7 @@ export function UserActions({ user, projects, isSelf }: { user: User; projects: 
       )}
 
       <Dialog open={dialog === "edit"} onClose={() => setDialog(null)} title={`Edit ${user.name}`}>
-        <EditUserForm user={user} projects={projects} isSelf={isSelf} onClose={() => setDialog(null)} />
+        <EditUserForm user={user} projects={projects} staff={staff} isSelf={isSelf} onClose={() => setDialog(null)} />
       </Dialog>
 
       <Dialog open={dialog === "reset"} onClose={() => setDialog(null)} title="Reset password">
@@ -244,7 +257,19 @@ export function UserActions({ user, projects, isSelf }: { user: User; projects: 
   );
 }
 
-function EditUserForm({ user, projects, isSelf, onClose }: { user: User; projects: Project[]; isSelf: boolean; onClose: () => void }) {
+function EditUserForm({
+  user,
+  projects,
+  staff,
+  isSelf,
+  onClose,
+}: {
+  user: User;
+  projects: Project[];
+  staff: StaffRef[];
+  isSelf: boolean;
+  onClose: () => void;
+}) {
   const [state, action] = useActionState(async (prev: FormState, formData: FormData) => {
     const result = await updateUser(user.id, prev, formData);
     if (result?.success) onClose();
@@ -254,7 +279,7 @@ function EditUserForm({ user, projects, isSelf, onClose }: { user: User; project
   return (
     <form action={action} className="space-y-5 text-left">
       {state?.error && <Alert tone="error">{state.error}</Alert>}
-      <UserFields user={user} projects={projects} isSelf={isSelf} />
+      <UserFields user={user} projects={projects} staff={staff} isSelf={isSelf} />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="secondary" onClick={onClose}>
           Cancel

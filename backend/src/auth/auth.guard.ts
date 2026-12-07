@@ -36,7 +36,7 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const user = await this.em.findOne(User, payload.sub, { populate: ['projects'] });
+    const user = await this.em.findOne(User, payload.sub, { populate: ['projects', 'manager'] });
     if (!user?.isActive) throw new UnauthorizedException('Account is inactive');
     request.user = user;
 

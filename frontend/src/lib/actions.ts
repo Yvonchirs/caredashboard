@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api, errorMessage, SESSION_COOKIE } from "./api";
-import type { FormState, User } from "./types";
+import { TRAVEL_CODE_FIELDS, type FormState, type User } from "./types";
 
 const EMAIL_NOTE = (sent: boolean) =>
   sent ? "We emailed them a link to choose a password." : "No email was sent (email isn't set up or failed), so share the one-time password below.";
@@ -221,6 +221,7 @@ function userBody(formData: FormData) {
     projectIds: ids(formData, "projectIds"),
     canPostNotices: formData.get("canPostNotices") === "on",
     canSeeWorkStatus: formData.get("canSeeWorkStatus") === "on",
+    managerId: Number(text(formData, "managerId")) || null,
   };
 }
 
@@ -307,4 +308,52 @@ export async function setWorkStatus(formData: FormData) {
     await api("/work-status/me", { method: "PUT", body: { date, status } });
   }
   revalidatePath("/");
+}
+
+export async function createTravelRequest(_state: FormState, formData: FormData): Promise<FormState> {
+  let id: number;
+  try {
+    ({ id } = await api<{ id: number }>("/travel-requests", {
+      method: "POST",
+      body: {
+        destination: text(formData, "destination"),
+        purpose: text(formData, "purpose"),
+        departureDate: text(formData, "departureDate"),
+        departureTime: text(formData, "departureTime") || undefined,
+        returnDate: text(formData, "returnDate"),
+        returnTime: text(formData, "returnTime") || undefined,
+        ...Object.fromEntries(TRAVEL_CODE_FIELDS.map(({ key }) => [key, text(formData, key) || undefined])),
+        comments: text(formData, "comments") || undefined,
+      },
+    }));
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/travel");
+  redirect(`/travel/${id}?submitted=1`);
+}
+
+export async function decideTravelRequest(
+  id: number,
+  decision: "approve" | "reject",
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  try {
+    await api(`/travel-requests/${id}/${decision}`, { method: "POST", body: { comment: text(formData, "comment") || undefined } });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/travel", "layout");
+  return { success: decision === "approve" ? "Request approved." : "Request rejected." };
+}
+
+export async function cancelTravelRequest(id: number): Promise<FormState> {
+  try {
+    await api(`/travel-requests/${id}/cancel`, { method: "POST" });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/travel", "layout");
+  return { success: "Request cancelled." };
 }

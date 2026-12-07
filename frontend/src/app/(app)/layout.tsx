@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <>
-      <header className="bg-navy text-white">
+      <header className="bg-navy text-white print:hidden">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-18 items-center justify-between gap-4">
             <Logo />
@@ -50,7 +50,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           {!user.mustChangePassword && <AppNav role={user.role} canPostNotices={user.canPostNotices} />}
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:px-8">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:px-8 print:max-w-none print:p-0">{children}</main>
     </>
   );
 }
