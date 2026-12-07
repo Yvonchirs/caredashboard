@@ -52,16 +52,16 @@ export function TravelRequestForm({ manager, today }: { manager: StaffRef | null
               onChange={(event) => setDeparture(event.target.value)}
             />
           </Field>
-          <Field label="Time" htmlFor="departureTime" optional>
-            <Input id="departureTime" name="departureTime" type="time" />
+          <Field label="Time" htmlFor="departureTime">
+            <Input id="departureTime" name="departureTime" type="time" required />
           </Field>
         </div>
         <div className="grid gap-5 sm:grid-cols-[1fr_9rem]">
           <Field label="Expected return date" htmlFor="returnDate">
             <Input id="returnDate" name="returnDate" type="date" required min={departure} defaultValue={departure} key={departure} />
           </Field>
-          <Field label="Time" htmlFor="returnTime" optional>
-            <Input id="returnTime" name="returnTime" type="time" />
+          <Field label="Time" htmlFor="returnTime">
+            <Input id="returnTime" name="returnTime" type="time" required />
           </Field>
         </div>
       </section>

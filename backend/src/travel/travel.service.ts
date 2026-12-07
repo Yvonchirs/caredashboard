@@ -9,8 +9,8 @@ import type { CreateTravelRequestDto, CreateTravelSignOffDto } from './travel.dt
 
 const CODE_FIELDS = ['businessUnit', 'account', 'deptId', 'fundCode', 'projectId', 'activityId', 'sourceType', 'category'] as const;
 
-/** Pending first, then most recent departure first. */
-const ORDER = { departureDate: 'desc', id: 'desc' } as const;
+/** Most recently submitted first. */
+const ORDER = { createdAt: 'desc', id: 'desc' } as const;
 
 @Injectable()
 export class TravelService {
@@ -66,7 +66,7 @@ export class TravelService {
     if (!user.manager) {
       throw new BadRequestException('You have no line manager set, so there is nobody to approve your request. Ask an administrator to set one.');
     }
-    if (dto.returnDate < dto.departureDate || (dto.returnDate === dto.departureDate && dto.departureTime && dto.returnTime && dto.returnTime < dto.departureTime)) {
+    if (`${dto.returnDate} ${dto.returnTime}` <= `${dto.departureDate} ${dto.departureTime}`) {
       throw new BadRequestException('The return must be after the departure');
     }
     const manager = await this.em.findOneOrFail(User, user.manager.id);
@@ -76,9 +76,9 @@ export class TravelService {
       destination: dto.destination.trim(),
       purpose: dto.purpose.trim(),
       departureDate: dto.departureDate,
-      departureTime: dto.departureTime || null,
+      departureTime: dto.departureTime,
       returnDate: dto.returnDate,
-      returnTime: dto.returnTime || null,
+      returnTime: dto.returnTime,
       ...Object.fromEntries(CODE_FIELDS.map((field) => [field, dto[field]?.trim() || null])),
       comments: dto.comments?.trim() || null,
     });
@@ -111,8 +111,7 @@ export class TravelService {
 
   private async list(where: Partial<Record<'traveller' | 'approver', User>>) {
     const requests = await this.em.find(TravelRequest, where, { populate: ['traveller', 'approver'], orderBy: ORDER });
-    const rank = (request: TravelRequest) => (request.status === 'pending' ? 0 : 1);
-    return requests.sort((a, b) => rank(a) - rank(b)).map(serializeTravelRequest);
+    return requests.map(serializeTravelRequest);
   }
 
   /** Visible to the traveller, their approver and admins. */

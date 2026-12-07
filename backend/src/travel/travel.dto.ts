@@ -32,9 +32,9 @@ export class TravelRequestDto {
   @ApiProperty() destination: string;
   @ApiProperty() purpose: string;
   @ApiProperty({ example: '2026-12-14' }) departureDate: string;
-  @ApiProperty({ type: String, nullable: true, example: '07:00' }) departureTime: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '07:00', description: 'Required for new requests' }) departureTime: string | null;
   @ApiProperty({ example: '2026-12-16' }) returnDate: string;
-  @ApiProperty({ type: String, nullable: true, example: '18:00' }) returnTime: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '18:00', description: 'Required for new requests' }) returnTime: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'RWA01' }) businessUnit: string | null;
   @ApiProperty({ type: String, nullable: true, example: '542200' }) account: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'RW 0001' }) deptId: string | null;
@@ -73,19 +73,17 @@ export class CreateTravelRequestDto {
   @Matches(ISO_DATE, { message: 'departureDate must be in YYYY-MM-DD format' })
   departureDate: string;
 
-  @ApiPropertyOptional({ example: '07:00' })
-  @IsOptional()
+  @ApiProperty({ example: '07:00' })
   @Matches(TIME, { message: 'departureTime must be in HH:mm format' })
-  departureTime?: string;
+  departureTime: string;
 
   @ApiProperty({ example: '2026-12-16' })
   @Matches(ISO_DATE, { message: 'returnDate must be in YYYY-MM-DD format' })
   returnDate: string;
 
-  @ApiPropertyOptional({ example: '18:00' })
-  @IsOptional()
+  @ApiProperty({ example: '18:00' })
   @Matches(TIME, { message: 'returnTime must be in HH:mm format' })
-  returnTime?: string;
+  returnTime: string;
 
   @code('RWA01', 'Business Unit (Country Office or CI HQ Office)') @IsOptional() @IsString() @MaxLength(40) businessUnit?: string;
   @code('542200', 'Account (Pamodzi Account)') @IsOptional() @IsString() @MaxLength(40) account?: string;
