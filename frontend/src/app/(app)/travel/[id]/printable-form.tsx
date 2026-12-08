@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { TRAVEL_CODE_FIELDS, type TravelRequestDetail, type TravelSignOff } from "@/lib/types";
 import { formatCoordinates } from "./sign-off-ui";
@@ -49,10 +50,21 @@ export function PrintableForm({ request }: { request: TravelRequestDetail }) {
   };
   return (
     <article className="hidden font-sans text-[11pt] text-black print:block">
-      <header className="border-b-2 border-black pb-3 text-center">
-        <p className="text-[10pt] font-bold tracking-wide">CARE INTERNATIONAL AU RWANDA</p>
-        <h1 className="mt-2 text-[16pt] font-bold underline">TRAVEL AUTHORIZATION FORM</h1>
-        <p className="mt-1 text-[9pt]">Request #{request.id}</p>
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 border-b-2 border-black pb-3 text-center">
+        <Image
+          src="/brand/care-logo.png"
+          alt="CARE"
+          width={149}
+          height={48}
+          loading="eager"
+          unoptimized
+          className="h-12 w-auto justify-self-start"
+        />
+        <div>
+          <p className="text-[10pt] font-bold tracking-wide">CARE INTERNATIONAL AU RWANDA</p>
+          <h1 className="mt-2 text-[16pt] font-bold underline">TRAVEL AUTHORIZATION FORM</h1>
+          <p className="mt-1 text-[9pt]">Request #{request.id}</p>
+        </div>
       </header>
 
       <div className="mt-5 space-y-1">
