@@ -100,7 +100,7 @@ export class ExpenseDraftDto {
   @ApiProperty({ type: TravelRequestDto }) travel: TravelRequestDto;
   @ApiProperty({ type: [String], example: ['2026-12-14', '2026-12-15'], description: 'Each day from departure to return' }) dates: string[];
   @ApiProperty({ type: MealRatesDto }) rates: MealRatesDto;
-  @ApiProperty({ enum: EXPENSE_KINDS, description: 'reimbursement once the trip is over, advance before that' }) kind: ExpenseKind;
+  @ApiProperty({ enum: EXPENSE_KINDS, description: 'advance before the trip starts; reimbursement once the arrival and departure are signed' }) kind: ExpenseKind;
   @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Who the request would go to' }) approver: StaffRefDto | null;
   @ApiProperty({ type: String, nullable: true, description: 'Why the request cannot be submitted, if so' }) blocker: string | null;
 }

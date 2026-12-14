@@ -10,6 +10,7 @@ import {
   Notice,
   Project,
   TravelRequest,
+  TravelSignOff,
   User,
   WORK_STATUSES,
   WorkStatus,
@@ -292,6 +293,31 @@ export class DatabaseSeeder extends Seeder {
       status: 'approved',
       decisionComment: 'Approved.',
       decidedAt: new Date(),
+    });
+    // His arrival and departure are signed, which is what allows a reimbursement claim.
+    const signature = `data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="110"><path d="M10 80 C40 10 60 100 90 50 S140 20 160 70 S220 90 240 40 S290 60 310 30" fill="none" stroke="#090015" stroke-width="3"/></svg>',
+    )}`;
+    const gisenyi = { place: 'Rubavu District', latitude: -1.70278, longitude: 29.25639, accuracy: 25, locationName: 'Gisenyi Sector, Rubavu District' };
+    em.create(TravelSignOff, {
+      request: patrickTrip,
+      kind: 'arrival',
+      ...gisenyi,
+      date: addDays(today, -9),
+      time: '11:15',
+      authorityName: 'Jeanne Uwera',
+      authorityPhone: '+250 788 000 111',
+      signature,
+    });
+    em.create(TravelSignOff, {
+      request: patrickTrip,
+      kind: 'departure',
+      ...gisenyi,
+      date: addDays(today, -8),
+      time: '15:40',
+      authorityName: 'Jeanne Uwera',
+      authorityPhone: '+250 788 000 111',
+      signature,
     });
     const patrickDays = [0, 1].map((i) => ({ date: addDays(today, -9 + i), breakfast: i > 0, lunch: true, dinner: i === 0 }));
     em.create(ExpenseRequest, {

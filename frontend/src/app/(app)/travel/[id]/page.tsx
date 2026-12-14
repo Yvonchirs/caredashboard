@@ -61,8 +61,13 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
     new Date(),
   );
   const today = todayIso();
-  // Matches the API: once the return date and time have passed, meals are claimed back instead of advanced.
-  const tripOver = today > request.returnDate || (today === request.returnDate && !!request.returnTime && now >= request.returnTime);
+  // Matches the API: an advance only before the trip starts, a reimbursement once the arrival and departure are signed.
+  const tripStage =
+    arrivals.length > 0 && last?.kind === "departure"
+      ? "complete"
+      : request.signOffs.length > 0 || `${today} ${now}` >= `${request.departureDate} ${request.departureTime ?? "00:00"}`
+        ? "under-way"
+        : "before";
 
   return (
     <>
@@ -215,18 +220,24 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
                     ))}
                   </ul>
                 )}
-                {!openExpense && (
-                  <>
+                {!openExpense &&
+                  (tripStage === "under-way" ? (
                     <p className="text-sm text-ink-muted">
-                      {tripOver
-                        ? "This trip is over. Claim back what you spent on meals; it is reimbursed once approved."
-                        : "Ask for money in advance for meals on this trip."}
+                      Advances can only be requested before the trip starts. Once your arrival and departure are signed on this page, you can claim
+                      reimbursement for your meals.
                     </p>
-                    <Link href={`/expenses/new?travel=${request.id}`} className={buttonStyles({ variant: "navy" })}>
-                      {tripOver ? "Claim reimbursement" : "Request advance"}
-                    </Link>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <p className="text-sm text-ink-muted">
+                        {tripStage === "complete"
+                          ? "Your arrival and departure are signed. Claim back what you spent on meals; it is reimbursed once approved."
+                          : "Ask for money in advance for meals on this trip, before it starts."}
+                      </p>
+                      <Link href={`/expenses/new?travel=${request.id}`} className={buttonStyles({ variant: "navy" })}>
+                        {tripStage === "complete" ? "Claim reimbursement" : "Request advance"}
+                      </Link>
+                    </>
+                  ))}
               </div>
             )}
           </aside>

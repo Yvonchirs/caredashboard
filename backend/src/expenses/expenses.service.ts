@@ -16,6 +16,7 @@ import {
   MealRate,
   normalizeFundCode,
   TravelRequest,
+  TravelSignOff,
   User,
 } from '../entities/index.js';
 import { expenseCheckEmail, expenseDecisionEmail, expenseRequestEmail, expenseReturnedEmail } from '../mail/mail-templates.js';
@@ -34,6 +35,12 @@ type Rates = Record<Meal, number>;
 const POPULATE = ['travel', 'travel.traveller', 'travel.approver', 'requester', 'approver', 'checkedBy'] as const;
 /** Statuses that block another request on the same trip, so nobody is paid twice. */
 const OPEN: ExpenseStatus[] = ['checking', 'pending', 'returned', 'approved'];
+
+type TripStage = 'before' | 'under-way' | 'complete';
+/** What the form offers at each stage; under way it is blocked, and shows the claim it will become. */
+const KIND: Record<TripStage, ExpenseKind> = { before: 'advance', 'under-way': 'reimbursement', complete: 'reimbursement' };
+const UNDER_WAY =
+  'Advances can only be requested before the trip starts. Once your arrival and departure are signed on the travel request, you can claim reimbursement.';
 const rwf = new Intl.NumberFormat('en-US');
 
 @Injectable()
@@ -123,8 +130,10 @@ export class ExpensesService {
     const rates = await this.rates();
     const { approver, blocker: fundBlocker } = await this.findApprover(user, travel);
     const open = await this.openRequest(travel);
+    const stage = await this.stageOf(travel);
     const blocker =
       (open && this.openMessage(open)) ||
+      (stage === 'under-way' ? UNDER_WAY : null) ||
       fundBlocker ||
       (MEALS.every((meal) => rates[meal] === 0) ? 'Meal rates have not been set yet. Ask an administrator to set them.' : null) ||
       ((await this.controllers(user)).length === 0 ? 'No expense controller has been assigned yet. Ask an administrator.' : null);
@@ -132,7 +141,7 @@ export class ExpensesService {
       travel: serializeTravelRequest(travel),
       dates: this.tripDates(travel),
       rates,
-      kind: this.kindFor(travel),
+      kind: KIND[stage],
       approver: approver ? serializeStaffRef(approver) : null,
       blocker,
     };
@@ -142,12 +151,13 @@ export class ExpensesService {
     const travel = await this.loadOwnApprovedTravel(user, dto.travelId);
     const open = await this.openRequest(travel);
     if (open) throw new ConflictException(this.openMessage(open));
+    const kind = await this.allowedKind(travel);
     const { approver, blocker } = await this.findApprover(user, travel);
     if (!approver) throw new BadRequestException(blocker);
     const controllers = await this.requireControllers(user);
 
     const request = this.em.create(ExpenseRequest, {
-      kind: this.kindFor(travel),
+      kind,
       travel,
       requester: user,
       approver,
@@ -166,6 +176,13 @@ export class ExpensesService {
     if (request.requester.id !== user.id) throw new ForbiddenException('Only the requester can edit this request');
     if (request.status !== 'returned') throw new BadRequestException('Only a request that was sent back can be edited');
     const travel = await this.loadOwnApprovedTravel(user, request.travel.id);
+    if ((await this.allowedKind(travel)) !== request.kind) {
+      throw new BadRequestException(
+        request.kind === 'advance'
+          ? 'Your trip has started, so this advance can no longer be resubmitted. Cancel it and claim reimbursement once your arrival and departure are signed.'
+          : 'This claim can only be resubmitted once your arrival and departure are signed.',
+      );
+    }
     const { approver, blocker } = await this.findApprover(user, travel);
     if (!approver) throw new BadRequestException(blocker);
     const controllers = await this.requireControllers(user);
@@ -353,11 +370,23 @@ export class ExpensesService {
     return `This trip already has ${what} (#${open.id}, ${this.statusText(open.status)}).`;
   }
 
-  /** The trip is over once its return date and time have passed (end of the day when no time is set), Kigali time. */
-  private kindFor(travel: TravelRequest): ExpenseKind {
+  /**
+   * before: nothing signed and the departure time hasn't come, so an advance is allowed.
+   * complete: an arrival is signed and the latest sign-off is a departure, so a reimbursement claim is allowed.
+   * under-way: anything in between, when neither is allowed.
+   */
+  private async stageOf(travel: TravelRequest): Promise<TripStage> {
+    const signOffs = await this.em.find(TravelSignOff, { request: travel }, { orderBy: { date: 'asc', time: 'asc', id: 'asc' } });
+    if (signOffs.some(({ kind }) => kind === 'arrival') && signOffs.at(-1)?.kind === 'departure') return 'complete';
     const { date, time } = nowInAppTz();
-    const over = date > travel.returnDate || (date === travel.returnDate && !!travel.returnTime && time >= travel.returnTime);
-    return over ? 'reimbursement' : 'advance';
+    const departed = `${date} ${time}` >= `${travel.departureDate} ${travel.departureTime ?? '00:00'}`;
+    return signOffs.length || departed ? 'under-way' : 'before';
+  }
+
+  private async allowedKind(travel: TravelRequest): Promise<ExpenseKind> {
+    const stage = await this.stageOf(travel);
+    if (stage === 'under-way') throw new BadRequestException(UNDER_WAY);
+    return KIND[stage];
   }
 
   private tripDates(travel: TravelRequest) {

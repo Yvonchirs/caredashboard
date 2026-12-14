@@ -34,8 +34,8 @@ export default async function NewExpensePage({ searchParams }: PageProps<"/expen
         title={`${advance ? "Advance" : "Reimbursement"} for ${travel.destination}`}
         description={
           advance
-            ? `Ask for money in advance for meals on your approved trip, ${formatTripDates(travel)}.`
-            : `Your trip, ${formatTripDates(travel)}, is over. Claim back what you spent on meals; it is reimbursed once approved.`
+            ? `Ask for money in advance for meals on your approved trip, ${formatTripDates(travel)}, before it starts.`
+            : `Claim back what you spent on meals on your trip, ${formatTripDates(travel)}; it is reimbursed once approved.`
         }
       />
 
