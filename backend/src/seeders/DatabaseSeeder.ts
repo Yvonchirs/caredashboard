@@ -2,7 +2,18 @@ import type { EntityManager } from '@mikro-orm/core';
 import { Seeder } from '@mikro-orm/seeder';
 import { addDays, toIsoDate } from '../common/date.util.js';
 import { hashPassword } from '../common/password.util.js';
-import { Activity, Notice, Project, TravelRequest, User, WORK_STATUSES, WorkStatus } from '../entities/index.js';
+import {
+  Activity,
+  AdvanceRequest,
+  FundCode,
+  MealRate,
+  Notice,
+  Project,
+  TravelRequest,
+  User,
+  WORK_STATUSES,
+  WorkStatus,
+} from '../entities/index.js';
 
 export const SEED_ADMIN = { email: 'admin@care.org.rw', password: 'Admin@12345' };
 export const SEED_STAFF_PASSWORD = 'Staff@12345';
@@ -200,7 +211,7 @@ export class DatabaseSeeder extends Seeder {
       projectId: 'CCANRW0012',
       activityId: '3.8',
     });
-    em.create(TravelRequest, {
+    const ericTrip = em.create(TravelRequest, {
       ...codes,
       traveller: byFirstName('Eric'),
       approver: jeanClaude,
@@ -210,6 +221,7 @@ export class DatabaseSeeder extends Seeder {
       departureTime: '06:30',
       returnDate: addDays(monday, 3),
       returnTime: '19:00',
+      fundCode: 'CA815',
       projectId: 'CCANRW0031',
       status: 'approved',
       decisionComment: 'Approved. Share the training report when you are back.',
@@ -228,6 +240,27 @@ export class DatabaseSeeder extends Seeder {
       status: 'rejected',
       decisionComment: 'Please move this to next week, after the Q3 reports are in.',
       decidedAt: new Date(),
+    });
+
+    // Travel advances: placeholder meal rates (RWF), and fund code managers who differ from the line managers.
+    const rates = { breakfast: 5000, lunch: 10000, dinner: 10000 };
+    for (const [meal, amount] of Object.entries(rates)) em.create(MealRate, { meal: meal as keyof typeof rates, amount });
+    em.create(FundCode, { code: 'CA792', name: "Women's economic empowerment award", manager: grace });
+    const emmanuel = byFirstName('Emmanuel');
+    em.create(FundCode, { code: 'CA815', name: 'Climate-resilient agriculture award', manager: emmanuel });
+
+    const days = [0, 1, 2].map((i) => ({ date: addDays(monday, 1 + i), breakfast: i > 0, lunch: true, dinner: i < 2 }));
+    const meals = (meal: keyof typeof rates) => days.filter((day) => day[meal]).length;
+    em.create(AdvanceRequest, {
+      travel: ericTrip,
+      requester: byFirstName('Eric'),
+      approver: emmanuel,
+      fundCode: 'CA815',
+      days,
+      breakfastRate: rates.breakfast,
+      lunchRate: rates.lunch,
+      dinnerRate: rates.dinner,
+      total: (Object.keys(rates) as (keyof typeof rates)[]).reduce((sum, meal) => sum + meals(meal) * rates[meal], 0),
     });
   }
 }

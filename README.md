@@ -28,12 +28,15 @@ npm run dev              # App on http://localhost:3000
 
 Line managers for travel approval: Jean Claude (`jean@`) manages Aline, Eric, Patrick and Emmanuel; Grace (`grace@`) manages Diane and Clarisse; both report to the admin. Aline has a travel request waiting for Jean Claude.
 
+Fund code managers for travel advances: Grace manages `CA792` and Emmanuel (`emmanuel@`) manages `CA815`. Eric has an advance on his approved Nyaruguru trip waiting for Emmanuel. Meal rates are seeded as placeholders (breakfast RWF 5,000, lunch and dinner RWF 10,000); set the real ones under **Expense settings**.
+
 ## Roles
 
 - **Visitors (no sign-in):** view the board by day or week, navigate between dates, open activity details and photos.
 - **Staff:** log activities (date, time, location, details, up to 6 photos) for the projects they're assigned to, and manage their own entries.
-- **Travel:** any signed-in user can request travel authorization (the CARE Appendix 14 form: destination, purpose, dates, accounting codes). It goes to their line manager, who approves or rejects it with a note; once approved, the traveller records each arrival and departure: place, date and time, and the name, phone and drawn signature (mouse or finger) of the appointed authority there, with the GPS position where they signed. Signed arrivals and departures appear on the printable form; the return to the duty base is still signed on paper.
-- **Admins:** everything staff can do, plus create/edit/archive projects, create users, assign roles, line managers and project access, reset passwords (one-time password, changed at next sign-in) and activate or deactivate accounts.
+- **Travel:** any signed-in user can request travel authorization (the CARE Appendix 14 form: destination, purpose, dates, accounting codes). It goes to their line manager, who approves or rejects it with a note; once approved, the traveller records each arrival and departure: place, date and time, and the name, phone and drawn signature (mouse or finger) of the appointed authority there, with the GPS position where they signed. Signed arrivals and departures appear on the printable form.
+- **Expenses:** on an approved trip the traveller can ask for a meal advance: the trip's accounting codes, then one column per day from departure to return with Breakfast, Lunch and Dinner tick boxes and a running total. It goes to the manager of the trip's fund code (who may differ from the line manager), who approves or rejects it with a note. Each advance keeps the meal rates in force when it was sent.
+- **Admins:** everything staff can do, plus create/edit/archive projects, create users, assign roles, line managers and project access, set meal rates and fund code managers, reset passwords (one-time password, changed at next sign-in) and activate or deactivate accounts.
 
 ## Email
 

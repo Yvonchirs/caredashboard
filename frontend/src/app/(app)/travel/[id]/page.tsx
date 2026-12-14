@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Alert, PageHeader } from "@/components/ui";
+import Link from "next/link";
+import { Alert, buttonStyles, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { APP_TIME_ZONE, formatLongDate, todayIso } from "@/lib/dates";
+import { formatRwf } from "@/lib/money";
 import { requireUser } from "@/lib/session";
-import { TRAVEL_CODE_FIELDS, type TravelRequestDetail } from "@/lib/types";
+import { TRAVEL_CODE_FIELDS, type AdvanceRequest, type TravelRequestDetail } from "@/lib/types";
 import { TravelStatusBadge } from "../travel-ui";
 import { SignOffForm } from "./sign-off-form";
 import { SignOffCard, signOffLabels } from "./sign-off-ui";
@@ -47,6 +49,11 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
   const lastArrival = arrivals.at(-1);
   const last = request.signOffs.at(-1);
   const codes = TRAVEL_CODE_FIELDS.filter(({ key }) => request[key]);
+  const advances =
+    isTraveller && approved
+      ? (await api<AdvanceRequest[]>("/advance-requests/mine")).filter((advance) => advance.travel.id === request.id)
+      : [];
+  const openAdvance = advances.find(({ status }) => status === "pending" || status === "approved");
   const now = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE }).format(
     new Date(),
   );
@@ -164,10 +171,31 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
               <blockquote className="border-l-4 border-line-strong pl-3 text-sm whitespace-pre-line">{request.decisionComment}</blockquote>
             )}
             {isApprover && pending && <DecisionForm id={request.id} traveller={request.traveller.name} />}
-            {approved && (
-              <p className="text-xs text-ink-subtle">
-                Arrivals and departures signed here are printed on the form. The return to the duty base is still signed on paper.
-              </p>
+            {approved && <p className="text-xs text-ink-subtle">Arrivals and departures signed here are printed on the form.</p>}
+            {isTraveller && approved && (
+              <div className="space-y-3 border-t border-line pt-4">
+                <h3 className="font-headline text-xl">Travel advance</h3>
+                {advances.length > 0 && (
+                  <ul className="space-y-2">
+                    {advances.map((advance) => (
+                      <li key={advance.id}>
+                        <Link href={`/expenses/${advance.id}`} className="flex items-center justify-between gap-3 text-sm hover:underline">
+                          <span className="font-bold tabular">{formatRwf(advance.total)}</span>
+                          <TravelStatusBadge status={advance.status} />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!openAdvance && (
+                  <>
+                    <p className="text-sm text-ink-muted">Ask for money in advance for meals on this trip.</p>
+                    <Link href={`/expenses/new?travel=${request.id}`} className={buttonStyles({ variant: "navy" })}>
+                      Request advance
+                    </Link>
+                  </>
+                )}
+              </div>
             )}
           </aside>
         </div>

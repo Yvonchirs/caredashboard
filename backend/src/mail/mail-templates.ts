@@ -59,3 +59,26 @@ export function travelDecisionEmail(to: string, travellerName: string, approved:
   );
   return { to, subject: `Your travel request was ${verb}`, text, html };
 }
+
+export function advanceRequestEmail(to: string, managerName: string, requesterName: string, summary: string, link: string): MailMessage {
+  const { html, text } = layout(
+    'Travel advance to approve',
+    `Hi ${managerName.split(' ')[0]}, ${requesterName} has asked for a travel advance charged to a fund code you manage: ${summary}.`,
+    link,
+    'Review the request',
+    'You can approve or reject it from the request page.',
+  );
+  return { to, subject: `${requesterName} asked for a travel advance`, text, html };
+}
+
+export function advanceDecisionEmail(to: string, requesterName: string, approved: boolean, approverName: string, summary: string, link: string): MailMessage {
+  const verb = approved ? 'approved' : 'rejected';
+  const { html, text } = layout(
+    `Travel advance ${verb}`,
+    `Hi ${requesterName.split(' ')[0]}, ${approverName} has ${verb} your travel advance: ${summary}.`,
+    link,
+    'View the request',
+    approved ? 'Contact finance to collect the advance.' : 'The request page shows the reason, if one was given.',
+  );
+  return { to, subject: `Your travel advance was ${verb}`, text, html };
+}

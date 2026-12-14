@@ -1,6 +1,6 @@
 import { wrap } from '@mikro-orm/core';
 import { computeActivityStatus } from './date.util.js';
-import type { Activity, Notice, Project, TravelRequest, TravelSignOff, User } from '../entities/index.js';
+import type { Activity, AdvanceRequest, FundCode, Notice, Project, TravelRequest, TravelSignOff, User } from '../entities/index.js';
 
 export function serializeUser(user: User) {
   return {
@@ -111,5 +111,31 @@ export function serializeTravelSignOff(signOff: TravelSignOff) {
     accuracy: signOff.accuracy ?? null,
     locationName: signOff.locationName ?? null,
     createdAt: signOff.createdAt,
+  };
+}
+
+export function serializeFundCode(fundCode: FundCode) {
+  return {
+    id: fundCode.id,
+    code: fundCode.code,
+    name: fundCode.name ?? null,
+    manager: fundCode.manager ? serializeStaffRef(fundCode.manager) : null,
+  };
+}
+
+export function serializeAdvanceRequest(advance: AdvanceRequest) {
+  return {
+    id: advance.id,
+    travel: serializeTravelRequest(advance.travel),
+    requester: serializeStaffRef(advance.requester),
+    approver: serializeStaffRef(advance.approver),
+    fundCode: advance.fundCode,
+    days: advance.days,
+    rates: { breakfast: advance.breakfastRate, lunch: advance.lunchRate, dinner: advance.dinnerRate },
+    total: advance.total,
+    status: advance.status,
+    decisionComment: advance.decisionComment ?? null,
+    decidedAt: advance.decidedAt ?? null,
+    createdAt: advance.createdAt,
   };
 }

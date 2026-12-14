@@ -189,3 +189,43 @@ export type TravelSignOff = {
 };
 
 export type TravelRequestDetail = TravelRequest & { signOffs: TravelSignOff[] };
+
+export const MEALS = [
+  { key: "breakfast", label: "Breakfast" },
+  { key: "lunch", label: "Lunch" },
+  { key: "dinner", label: "Dinner" },
+] as const;
+
+export type Meal = (typeof MEALS)[number]["key"];
+
+/** RWF per meal. */
+export type MealRates = Record<Meal, number>;
+
+export type FundCode = { id: number; code: string; name: string | null; manager: StaffRef | null };
+
+export type AdvanceDay = { date: string } & Record<Meal, boolean>;
+
+export type AdvanceStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export type AdvanceRequest = {
+  id: number;
+  travel: TravelRequest;
+  requester: StaffRef;
+  approver: StaffRef;
+  fundCode: string;
+  days: AdvanceDay[];
+  rates: MealRates;
+  total: number;
+  status: AdvanceStatus;
+  decisionComment: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+};
+
+export type AdvanceDraft = {
+  travel: TravelRequest;
+  dates: string[];
+  rates: MealRates;
+  approver: StaffRef | null;
+  blocker: string | null;
+};

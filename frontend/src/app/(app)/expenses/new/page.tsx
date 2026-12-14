@@ -1,0 +1,71 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AccountingTable } from "@/components/accounting-table";
+import { Alert, buttonStyles, PageHeader } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { requireUser } from "@/lib/session";
+import type { AdvanceDraft } from "@/lib/types";
+import { formatTripDates } from "../../travel/travel-ui";
+import { AdvanceForm } from "./advance-form";
+
+export const metadata: Metadata = { title: "New advance request" };
+
+async function loadDraft(travelId: string | string[] | undefined) {
+  if (typeof travelId !== "string" || !/^\d+$/.test(travelId)) notFound();
+  try {
+    return await api<AdvanceDraft>(`/advance-requests/draft?travelId=${travelId}`);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 400 || error.status === 404)) notFound();
+    throw error;
+  }
+}
+
+export default async function NewAdvancePage({ searchParams }: PageProps<"/expenses/new">) {
+  const [, query] = await Promise.all([requireUser(), searchParams]);
+  const draft = await loadDraft(query.travel);
+  const { travel } = draft;
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Travel advance"
+        title={`Advance for ${travel.destination}`}
+        description={`Ask for money in advance for meals on your approved trip, ${formatTripDates(travel)}.`}
+      />
+
+      <section aria-labelledby="codes-heading" className="space-y-3">
+        <h2 id="codes-heading" className="font-headline text-2xl">
+          Charged to
+        </h2>
+        <p className="text-sm text-ink-muted">The accounting codes from your approved travel request.</p>
+        <AccountingTable request={travel} />
+      </section>
+
+      <section aria-labelledby="meals-heading" className="space-y-3">
+        <h2 id="meals-heading" className="font-headline text-2xl">
+          Meals
+        </h2>
+        {draft.blocker || !draft.approver ? (
+          <div className="space-y-4">
+            <Alert tone="error">{draft.blocker ?? "An advance can't be requested for this trip yet."}</Alert>
+            <Link href={`/travel/${travel.id}`} className={buttonStyles({ variant: "secondary" })}>
+              Back to the trip
+            </Link>
+          </div>
+        ) : (
+          <>
+            <p className="text-sm text-ink-muted">Tick each meal you need an advance for, for each day of the trip.</p>
+            <AdvanceForm
+              travelId={travel.id}
+              dates={draft.dates}
+              rates={draft.rates}
+              approver={draft.approver}
+              fundCode={travel.fundCode ?? ""}
+            />
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

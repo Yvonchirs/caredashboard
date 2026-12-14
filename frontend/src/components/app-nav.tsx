@@ -9,9 +9,11 @@ const LINKS: { href: string; label: string; roles?: UserRole[]; notices?: boolea
   { href: "/", label: "Board" },
   { href: "/workspace", label: "My activities" },
   { href: "/travel", label: "Travel" },
+  { href: "/expenses", label: "Expenses" },
   { href: "/notices", label: "Deadlines & notices", notices: true },
   { href: "/admin/projects", label: "Projects", roles: ["admin"] },
   { href: "/admin/users", label: "Users", roles: ["admin"] },
+  { href: "/admin/expenses", label: "Expense settings", roles: ["admin"] },
 ];
 
 export function AppNav({ role, canPostNotices }: { role: UserRole; canPostNotices: boolean }) {

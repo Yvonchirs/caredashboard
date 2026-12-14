@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api, errorMessage, SESSION_COOKIE } from "./api";
-import { TRAVEL_CODE_FIELDS, type FormState, type User } from "./types";
+import { MEALS, TRAVEL_CODE_FIELDS, type FormState, type User } from "./types";
 
 const EMAIL_NOTE = (sent: boolean) =>
   sent ? "We emailed them a link to choose a password." : "No email was sent (email isn't set up or failed), so share the one-time password below.";
@@ -396,4 +396,98 @@ export async function lookupPlaceName(latitude: number, longitude: number): Prom
   } catch {
     return null;
   }
+}
+
+export async function saveMealRates(_state: FormState, formData: FormData): Promise<FormState> {
+  try {
+    await api("/meal-rates", {
+      method: "PUT",
+      body: Object.fromEntries(MEALS.map(({ key }) => [key, Number(text(formData, key)) || 0])),
+    });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/admin/expenses");
+  return { success: "Meal rates saved." };
+}
+
+function fundCodeBody(formData: FormData) {
+  return { code: text(formData, "code"), name: text(formData, "name") || undefined, managerId: Number(text(formData, "managerId")) };
+}
+
+export async function createFundCode(_state: FormState, formData: FormData): Promise<FormState> {
+  try {
+    await api("/fund-codes", { method: "POST", body: fundCodeBody(formData) });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/admin/expenses");
+  return { success: "Fund code added." };
+}
+
+export async function updateFundCode(id: number, _state: FormState, formData: FormData): Promise<FormState> {
+  try {
+    await api(`/fund-codes/${id}`, { method: "PATCH", body: fundCodeBody(formData) });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/admin/expenses");
+  return { success: "Fund code saved." };
+}
+
+export async function deleteFundCode(id: number): Promise<FormState> {
+  try {
+    await api(`/fund-codes/${id}`, { method: "DELETE" });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/admin/expenses");
+  return { success: "Fund code removed." };
+}
+
+/** Meal tick boxes are named "<date>:<meal>". */
+export async function createAdvanceRequest(travelId: number, dates: string[], _state: FormState, formData: FormData): Promise<FormState> {
+  let id: number;
+  try {
+    ({ id } = await api<{ id: number }>("/advance-requests", {
+      method: "POST",
+      body: {
+        travelId,
+        days: dates.map((date) => ({
+          date,
+          ...Object.fromEntries(MEALS.map(({ key }) => [key, formData.get(`${date}:${key}`) === "on"])),
+        })),
+      },
+    }));
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/expenses");
+  revalidatePath(`/travel/${travelId}`);
+  redirect(`/expenses/${id}?submitted=1`);
+}
+
+export async function decideAdvanceRequest(
+  id: number,
+  decision: "approve" | "reject",
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  try {
+    await api(`/advance-requests/${id}/${decision}`, { method: "POST", body: { comment: text(formData, "comment") || undefined } });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/expenses", "layout");
+  return { success: decision === "approve" ? "Advance approved." : "Advance rejected." };
+}
+
+export async function cancelAdvanceRequest(id: number): Promise<FormState> {
+  try {
+    await api(`/advance-requests/${id}/cancel`, { method: "POST" });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/expenses", "layout");
+  return { success: "Advance cancelled." };
 }

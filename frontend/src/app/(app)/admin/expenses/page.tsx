@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import { PageHeader } from "@/components/ui";
+import { api } from "@/lib/api";
+import { requireAdmin } from "@/lib/session";
+import type { FundCode, MealRates, User } from "@/lib/types";
+import { FundCodeActions, MealRatesForm, NewFundCodeButton } from "./expense-settings";
+
+export const metadata: Metadata = { title: "Expense settings" };
+
+export default async function ExpenseSettingsPage() {
+  await requireAdmin();
+  const [rates, fundCodes, users] = await Promise.all([
+    api<MealRates>("/meal-rates"),
+    api<FundCode[]>("/fund-codes"),
+    api<User[]>("/users"),
+  ]);
+  const staff = users
+    .filter((user) => user.isActive)
+    .map(({ id, name, jobTitle }) => ({ id, name, jobTitle }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return (
+    <div className="space-y-10">
+      <PageHeader
+        eyebrow="Administration"
+        title="Expense settings"
+        description="Meal rates used for travel advances, and who approves advances for each fund code."
+      />
+
+      <section aria-labelledby="rates-heading" className="max-w-3xl space-y-4">
+        <div>
+          <h2 id="rates-heading" className="font-headline text-2xl">
+            Meal rates
+          </h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Amount paid per meal, in Rwandan francs. Advances already sent keep the rates they were sent with.
+          </p>
+        </div>
+        <MealRatesForm rates={rates} />
+      </section>
+
+      <section aria-labelledby="fund-codes-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="fund-codes-heading" className="font-headline text-2xl">
+              Fund code managers
+            </h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              An advance goes to the manager of the trip&apos;s fund code, who may be different from the traveller&apos;s line manager.
+            </p>
+          </div>
+          <NewFundCodeButton staff={staff} />
+        </div>
+
+        <div className="overflow-x-auto rounded-md border border-line bg-surface">
+          <table className="w-full min-w-[36rem] text-left text-sm">
+            <thead className="border-b border-line bg-ink-50 text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">
+              <tr>
+                <th scope="col" className="px-5 py-3">Fund code</th>
+                <th scope="col" className="px-5 py-3">Manager</th>
+                <th scope="col" className="px-5 py-3"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {fundCodes.map((fundCode) => (
+                <tr key={fundCode.id}>
+                  <td className="px-5 py-3.5">
+                    <p className="font-mono font-bold">{fundCode.code}</p>
+                    {fundCode.name && <p className="text-xs text-ink-subtle">{fundCode.name}</p>}
+                  </td>
+                  <td className="px-5 py-3.5">
+                    {fundCode.manager ? (
+                      <>
+                        <p>{fundCode.manager.name}</p>
+                        {fundCode.manager.jobTitle && <p className="text-xs text-ink-subtle">{fundCode.manager.jobTitle}</p>}
+                      </>
+                    ) : (
+                      <span className="text-danger">No manager</span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <FundCodeActions fundCode={fundCode} staff={staff} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {fundCodes.length === 0 && (
+            <p className="px-5 py-10 text-center text-sm text-ink-muted">No fund codes yet. Add one so advances can be approved.</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
