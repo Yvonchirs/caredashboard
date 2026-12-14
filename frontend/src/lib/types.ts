@@ -183,6 +183,8 @@ export type TravelSignOff = {
   longitude: number | null;
   /** Metres */
   accuracy: number | null;
+  /** Nearest landmark or address at the GPS position. */
+  locationName: string | null;
   createdAt: string;
 };
 

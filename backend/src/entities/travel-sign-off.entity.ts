@@ -24,6 +24,8 @@ export const TravelSignOffSchema = defineEntity({
     longitude: p.double().nullable(),
     /** Metres */
     accuracy: p.double().nullable(),
+    /** Nearest landmark or address at the GPS position, from OpenStreetMap. */
+    locationName: p.string().length(300).nullable(),
     createdAt: p.datetime().onCreate(() => new Date()),
   },
 });

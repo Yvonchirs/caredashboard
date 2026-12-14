@@ -5,6 +5,7 @@ import { serializeTravelRequest, serializeTravelSignOff } from '../common/serial
 import { TravelRequest, TravelSignOff, User } from '../entities/index.js';
 import { travelDecisionEmail, travelRequestEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
+import { GeocodingService } from './geocoding.service.js';
 import type { CreateTravelRequestDto, CreateTravelSignOffDto, TravelFilterQueryDto } from './travel.dto.js';
 
 const CODE_FIELDS = ['businessUnit', 'account', 'deptId', 'fundCode', 'projectId', 'activityId', 'sourceType', 'category'] as const;
@@ -18,7 +19,12 @@ export class TravelService {
     private readonly em: EntityManager,
     private readonly mail: MailService,
     private readonly config: ConfigService,
+    private readonly geocoding: GeocodingService,
   ) {}
+
+  async placeName(latitude: number, longitude: number) {
+    return { name: await this.geocoding.placeName(latitude, longitude) };
+  }
 
   async mine(user: User) {
     return this.list({ traveller: user });
@@ -45,6 +51,7 @@ export class TravelService {
     if (request.status !== 'approved') throw new BadRequestException('Sign-offs can only be recorded once the trip is approved');
     if (dto.date < request.departureDate) throw new BadRequestException(`The ${dto.kind} cannot be before the trip's departure date`);
     const hasLocation = dto.latitude != null && dto.longitude != null;
+    const locationName = hasLocation ? await this.geocoding.placeName(dto.latitude!, dto.longitude!) : null;
     const signOff = this.em.create(TravelSignOff, {
       request,
       kind: dto.kind,
@@ -57,6 +64,7 @@ export class TravelService {
       latitude: hasLocation ? dto.latitude : null,
       longitude: hasLocation ? dto.longitude : null,
       accuracy: hasLocation ? (dto.accuracy ?? null) : null,
+      locationName,
     });
     await this.em.flush();
     return serializeTravelSignOff(signOff);

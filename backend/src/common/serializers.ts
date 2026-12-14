@@ -109,6 +109,7 @@ export function serializeTravelSignOff(signOff: TravelSignOff) {
     latitude: signOff.latitude ?? null,
     longitude: signOff.longitude ?? null,
     accuracy: signOff.accuracy ?? null,
+    locationName: signOff.locationName ?? null,
     createdAt: signOff.createdAt,
   };
 }

@@ -4,14 +4,14 @@ import { LoaderCircle, LocateFixed, LogIn, LogOut, MapPinOff } from "lucide-reac
 import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
 import { SignaturePad } from "@/components/signature-pad";
 import { Alert, Button, Field, Input } from "@/components/ui";
-import { recordTravelSignOff } from "@/lib/actions";
+import { lookupPlaceName, recordTravelSignOff } from "@/lib/actions";
 import type { SignOffKind } from "@/lib/types";
 import { formatCoordinates } from "./sign-off-ui";
 
 type Location =
   | { status: "idle" }
   | { status: "locating" }
-  | { status: "located"; latitude: number; longitude: number; accuracy: number }
+  | { status: "located"; latitude: number; longitude: number; accuracy: number; placeName?: string | null }
   | { status: "unavailable"; reason: string };
 
 const PHONE_PATTERN = String.raw`\+?[\d\s()\-]{7,20}`;
@@ -76,8 +76,18 @@ export function SignOffForm({
     }
     setLocation({ status: "locating" });
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) =>
-        setLocation({ status: "located", latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy }),
+      ({ coords }) => {
+        const { latitude, longitude, accuracy } = coords;
+        setLocation({ status: "located", latitude, longitude, accuracy });
+        void lookupPlaceName(latitude, longitude).then((placeName) =>
+          // Ignore a late answer for a position that has since been replaced.
+          setLocation((current) =>
+            current.status === "located" && current.latitude === latitude && current.longitude === longitude
+              ? { ...current, placeName }
+              : current,
+          ),
+        );
+      },
       (error) => setLocation({ status: "unavailable", reason: locationError(error) }),
       { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
     );
@@ -192,6 +202,11 @@ export function SignOffForm({
                     {formatCoordinates(located.latitude, located.longitude)}
                   </p>
                   <p className="text-xs text-ink-subtle">Accurate to about {Math.round(located.accuracy)} m</p>
+                  {located.placeName === undefined ? (
+                    <p className="text-xs text-ink-subtle">Looking up the place…</p>
+                  ) : (
+                    located.placeName && <p className="text-[13px] leading-snug">Near {located.placeName}</p>
+                  )}
                 </>
               )}
               {location.status === "unavailable" && (

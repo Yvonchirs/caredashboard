@@ -23,6 +23,8 @@ export class TravelSignOffDto {
   @ApiProperty({ type: Number, nullable: true, example: -2.4877 }) latitude: number | null;
   @ApiProperty({ type: Number, nullable: true, example: 29.5743 }) longitude: number | null;
   @ApiProperty({ type: Number, nullable: true, description: 'GPS accuracy in metres' }) accuracy: number | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Muhabura integreted polytechnic college, NR18, Muhoza, Musanze District, Northern Province', description: 'Nearest landmark or address at the GPS position (OpenStreetMap)' })
+  locationName: string | null;
   @ApiProperty({ description: 'When the signature was recorded' }) createdAt: Date;
 }
 
@@ -172,4 +174,14 @@ export class TravelFilterQueryDto {
   @IsOptional()
   @Matches(ISO_DATE, { message: 'createdOn must be in YYYY-MM-DD format' })
   createdOn?: string;
+}
+
+export class PlaceQueryDto {
+  @ApiProperty({ example: -1.4997 }) @Type(() => Number) @IsLatitude() latitude: number;
+  @ApiProperty({ example: 29.635 }) @Type(() => Number) @IsLongitude() longitude: number;
+}
+
+export class PlaceNameDto {
+  @ApiProperty({ type: String, nullable: true, description: 'Nearest landmark or address, or null if unknown or the lookup failed' })
+  name: string | null;
 }

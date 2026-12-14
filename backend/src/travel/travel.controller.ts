@@ -19,6 +19,8 @@ import {
   CreateTravelSignOffDto,
   TravelDecisionDto,
   TravelFilterQueryDto,
+  PlaceNameDto,
+  PlaceQueryDto,
   TravelRequestDetailDto,
   TravelRequestDto,
   TravelSignOffDto,
@@ -54,6 +56,16 @@ export class TravelController {
   @ApiForbiddenResponse({ description: 'Admin role required' })
   all(@Query() filters: TravelFilterQueryDto) {
     return this.travel.all(filters);
+  }
+
+  @Get('places/name')
+  @ApiOperation({
+    summary: 'Name the place at a GPS position (nearest landmark or address)',
+    description: 'Looked up from OpenStreetMap, so sign-off forms can show where a signature is being taken.',
+  })
+  @ApiOkResponse({ type: PlaceNameDto })
+  placeName(@Query() query: PlaceQueryDto) {
+    return this.travel.placeName(query.latitude, query.longitude);
   }
 
   @Get(':id')

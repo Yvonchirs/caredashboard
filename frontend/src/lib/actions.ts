@@ -386,3 +386,14 @@ export async function recordTravelSignOff(id: number, _state: FormState, formDat
   revalidatePath(`/travel/${id}`);
   return { success: kind === "departure" ? "Departure recorded." : "Arrival recorded." };
 }
+
+/** Nearest landmark or address for the sign-off form; null if the lookup fails. */
+export async function lookupPlaceName(latitude: number, longitude: number): Promise<string | null> {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  try {
+    const { name } = await api<{ name: string | null }>(`/travel-requests/places/name?latitude=${latitude}&longitude=${longitude}`);
+    return name;
+  } catch {
+    return null;
+  }
+}

@@ -28,7 +28,7 @@ function Signed({ signOff, authority }: { signOff: TravelSignOff; authority: str
         </p>
         <p className="text-[8.5pt] italic">
           {latitude != null && longitude != null
-            ? `Signed online at GPS ${formatCoordinates(latitude, longitude)}${accuracy != null ? ` (±${Math.round(accuracy)} m)` : ""}`
+            ? `Signed online at GPS ${formatCoordinates(latitude, longitude)}${accuracy != null ? ` (±${Math.round(accuracy)} m)` : ""}${signOff.locationName ? `, near ${signOff.locationName}` : ""}`
             : "Signed online (no GPS position recorded)"}
         </p>
       </div>

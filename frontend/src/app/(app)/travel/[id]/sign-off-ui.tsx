@@ -55,6 +55,7 @@ export function SignOffCard({ signOff, label }: { signOff: TravelSignOff; label:
             <span>
               <span className="font-mono">{formatCoordinates(latitude, longitude)}</span>
               {accuracy != null && ` · ±${Math.round(accuracy)} m`}
+              {signOff.locationName && <span className="mt-0.5 block text-ink">Near {signOff.locationName}</span>}
               <span className="block underline">View on map</span>
             </span>
           </a>
