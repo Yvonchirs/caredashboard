@@ -4,7 +4,7 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
 import type { User } from '../entities/index.js';
-import { CreateProjectDto, ProjectDto, UpdateProjectDto } from './projects.dto.js';
+import { CreateProjectDto, ProjectCodeDto, ProjectDto, UpdateProjectDto } from './projects.dto.js';
 import { ProjectsService } from './projects.service.js';
 
 @ApiTags('Projects')
@@ -27,6 +27,13 @@ export class ProjectsController {
   @ApiOkResponse({ type: [ProjectDto] })
   findMine(@CurrentUser() user: User) {
     return this.projects.findForUser(user);
+  }
+
+  @Get('codes')
+  @ApiOperation({ summary: 'Codes of active projects, offered as fund codes on travel requests (any signed-in user)' })
+  @ApiOkResponse({ type: [ProjectCodeDto] })
+  codes() {
+    return this.projects.codes();
   }
 
   @Post()

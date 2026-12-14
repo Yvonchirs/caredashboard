@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { requireAdmin } from "@/lib/session";
 import type { FundCode, MealRates, User } from "@/lib/types";
-import { FundCodeActions, MealRatesForm, NewFundCodeButton } from "./expense-settings";
+import { AssignFundManagerButton, FundCodeActions, MealRatesForm } from "./expense-settings";
 
 export const metadata: Metadata = { title: "Expense settings" };
 
@@ -14,6 +14,7 @@ export default async function ExpenseSettingsPage() {
     api<FundCode[]>("/fund-codes"),
     api<User[]>("/users"),
   ]);
+  const managed = fundCodes.filter((fundCode) => fundCode.manager);
   const staff = users
     .filter((user) => user.isActive)
     .map(({ id, name, jobTitle }) => ({ id, name, jobTitle }))
@@ -46,37 +47,35 @@ export default async function ExpenseSettingsPage() {
               Fund code managers
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
-              An advance or reimbursement claim goes to the manager of the trip&apos;s fund code, who may be different from the traveller&apos;s line manager.
+              The fund code on a travel request is a project code. An advance or reimbursement claim goes to the manager assigned to it, who may be
+              different from the traveller&apos;s line manager.
             </p>
           </div>
-          <NewFundCodeButton staff={staff} />
+          <AssignFundManagerButton fundCodes={fundCodes} staff={staff} />
         </div>
 
         <div className="overflow-x-auto rounded-md border border-line bg-surface">
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="border-b border-line bg-ink-50 text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">
               <tr>
-                <th scope="col" className="px-5 py-3">Fund code</th>
+                <th scope="col" className="px-5 py-3">Project code (fund code)</th>
                 <th scope="col" className="px-5 py-3">Manager</th>
                 <th scope="col" className="px-5 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {fundCodes.map((fundCode) => (
-                <tr key={fundCode.id}>
+              {managed.map((fundCode) => (
+                <tr key={fundCode.projectId}>
                   <td className="px-5 py-3.5">
                     <p className="font-mono font-bold">{fundCode.code}</p>
-                    {fundCode.name && <p className="text-xs text-ink-subtle">{fundCode.name}</p>}
+                    <p className="text-xs text-ink-subtle">
+                      {fundCode.name}
+                      {!fundCode.isActive && " · archived project"}
+                    </p>
                   </td>
                   <td className="px-5 py-3.5">
-                    {fundCode.manager ? (
-                      <>
-                        <p>{fundCode.manager.name}</p>
-                        {fundCode.manager.jobTitle && <p className="text-xs text-ink-subtle">{fundCode.manager.jobTitle}</p>}
-                      </>
-                    ) : (
-                      <span className="text-danger">No manager</span>
-                    )}
+                    <p>{fundCode.manager!.name}</p>
+                    {fundCode.manager!.jobTitle && <p className="text-xs text-ink-subtle">{fundCode.manager!.jobTitle}</p>}
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <FundCodeActions fundCode={fundCode} staff={staff} />
@@ -85,8 +84,10 @@ export default async function ExpenseSettingsPage() {
               ))}
             </tbody>
           </table>
-          {fundCodes.length === 0 && (
-            <p className="px-5 py-10 text-center text-sm text-ink-muted">No fund codes yet. Add one so expense requests can be approved.</p>
+          {managed.length === 0 && (
+            <p className="px-5 py-10 text-center text-sm text-ink-muted">
+              No manager assigned yet. Choose <span className="font-bold text-ink">Assign manager</span> so expense requests can be approved.
+            </p>
           )}
         </div>
       </section>

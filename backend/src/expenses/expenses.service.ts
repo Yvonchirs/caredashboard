@@ -7,7 +7,6 @@ import { searchConditions } from '../common/search.js';
 import { serializeExpenseRequest, serializeFundCode, serializeStaffRef, serializeTravelRequest } from '../common/serializers.js';
 import {
   ExpenseRequest,
-  FundCode,
   MEALS,
   type ExpenseAction,
   type ExpenseDay,
@@ -16,6 +15,7 @@ import {
   type Meal,
   MealRate,
   normalizeFundCode,
+  Project,
   TravelRequest,
   TravelSignOff,
   User,
@@ -28,7 +28,7 @@ import {
   type ExpenseDayDto,
   MAX_EXPENSE_DAYS,
   type MealRatesDto,
-  type SaveFundCodeDto,
+  type AssignFundManagerDto,
   type UpdateExpenseDaysDto,
 } from './expenses.dto.js';
 
@@ -73,35 +73,29 @@ export class ExpensesService {
 
   // Fund codes
 
+  /** Every project code (the fund codes) with the manager who approves expenses charged to it. */
   async fundCodes() {
-    const codes = await this.em.find(FundCode, {}, { populate: ['manager'], orderBy: { code: 'asc' } });
-    return codes.map(serializeFundCode);
+    const projects = await this.em.find(Project, {}, { populate: ['fundManager'], orderBy: { isActive: 'desc', code: 'asc' } });
+    return projects.map(serializeFundCode);
   }
 
-  async createFundCode(dto: SaveFundCodeDto) {
-    const code = normalizeFundCode(dto.code);
-    if (await this.em.count(FundCode, { code })) throw new ConflictException(`Fund code ${code} already exists`);
-    const fundCode = this.em.create(FundCode, { code, name: dto.name?.trim() || null, manager: await this.loadManager(dto.managerId) });
+  async assignFundManager(projectId: number, dto: AssignFundManagerDto) {
+    const project = await this.loadProject(projectId);
+    project.fundManager = await this.loadManager(dto.managerId);
     await this.em.flush();
-    return serializeFundCode(fundCode);
+    return serializeFundCode(project);
   }
 
-  async updateFundCode(id: number, dto: SaveFundCodeDto) {
-    const fundCode = await this.em.findOne(FundCode, id);
-    if (!fundCode) throw new NotFoundException('Fund code not found');
-    const code = normalizeFundCode(dto.code);
-    if (code !== fundCode.code && (await this.em.count(FundCode, { code }))) throw new ConflictException(`Fund code ${code} already exists`);
-    fundCode.code = code;
-    fundCode.name = dto.name?.trim() || null;
-    fundCode.manager = await this.loadManager(dto.managerId);
+  async removeFundManager(projectId: number) {
+    const project = await this.loadProject(projectId);
+    project.fundManager = null;
     await this.em.flush();
-    return serializeFundCode(fundCode);
   }
 
-  async deleteFundCode(id: number) {
-    const fundCode = await this.em.findOne(FundCode, id);
-    if (!fundCode) throw new NotFoundException('Fund code not found');
-    await this.em.remove(fundCode).flush();
+  private async loadProject(id: number) {
+    const project = await this.em.findOne(Project, id, { populate: ['fundManager'] });
+    if (!project) throw new NotFoundException('Project not found');
+    return project;
   }
 
   // Expense requests: an advance before or during the trip, a reimbursement claim once it is over.
@@ -372,10 +366,10 @@ export class ExpensesService {
   private async findApprover(user: User, travel: TravelRequest): Promise<{ approver: User | null; blocker: string | null }> {
     if (!travel.fundCode) return { approver: null, blocker: 'This trip has no fund code, so there is nobody to approve the request.' };
     const code = normalizeFundCode(travel.fundCode);
-    const fundCode = await this.em.findOne(FundCode, { code }, { populate: ['manager'] });
-    const manager = fundCode?.manager;
+    const projects = await this.em.find(Project, { fundManager: { $ne: null } }, { populate: ['fundManager'] });
+    const manager = projects.find((project) => normalizeFundCode(project.code) === code)?.fundManager;
     if (!manager || !manager.isActive) {
-      return { approver: null, blocker: `Nobody manages fund code ${code} yet. Ask an administrator to set its manager.` };
+      return { approver: null, blocker: `Nobody manages fund code ${code} yet. Ask an administrator to assign its manager under Expense settings.` };
     }
     if (manager.id === user.id) {
       return { approver: null, blocker: `You manage fund code ${code}, so you cannot approve your own request. Ask an administrator.` };

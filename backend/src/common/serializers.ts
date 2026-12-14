@@ -1,6 +1,6 @@
 import { wrap } from '@mikro-orm/core';
 import { computeActivityStatus } from './date.util.js';
-import type { Activity, ExpenseRequest, FundCode, Notice, Project, TravelRequest, TravelSignOff, User } from '../entities/index.js';
+import type { Activity, ExpenseRequest, Notice, Project, TravelRequest, TravelSignOff, User } from '../entities/index.js';
 
 export function serializeUser(user: User) {
   return {
@@ -117,12 +117,14 @@ export function serializeTravelSignOff(signOff: TravelSignOff) {
   };
 }
 
-export function serializeFundCode(fundCode: FundCode) {
+/** A project seen as a fund code, with the manager who approves expenses charged to it. */
+export function serializeFundCode(project: Project) {
   return {
-    id: fundCode.id,
-    code: fundCode.code,
-    name: fundCode.name ?? null,
-    manager: fundCode.manager ? serializeStaffRef(fundCode.manager) : null,
+    projectId: project.id,
+    code: project.code,
+    name: project.name,
+    isActive: project.isActive,
+    manager: project.fundManager ? serializeStaffRef(project.fundManager) : null,
   };
 }
 

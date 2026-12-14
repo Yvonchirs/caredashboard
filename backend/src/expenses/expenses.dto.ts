@@ -30,26 +30,16 @@ export class MealRatesDto {
 }
 
 export class FundCodeDto {
-  @ApiProperty() id: number;
-  @ApiProperty({ example: 'CA792' }) code: string;
-  @ApiProperty({ type: String, nullable: true, example: 'Women’s economic empowerment award' }) name: string | null;
+  @ApiProperty() projectId: number;
+  @ApiProperty({ example: 'CA792', description: 'The project code, used as the fund code on travel requests' }) code: string;
+  @ApiProperty({ example: 'SERVE PROJECT' }) name: string;
+  @ApiProperty() isActive: boolean;
   @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Approves expense requests charged to this fund code' })
   manager: StaffRefDto | null;
 }
 
-export class SaveFundCodeDto {
-  @ApiProperty({ example: 'CA792' })
-  @IsString()
-  @Matches(/^[A-Za-z0-9\s\-/.]{2,40}$/, { message: 'Use 2–40 letters, numbers, spaces or - / .' })
-  code: string;
-
-  @ApiPropertyOptional({ example: 'Women’s economic empowerment award' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(160)
-  name?: string;
-
-  @ApiProperty({ example: 2, description: 'User who approves expense requests for this fund code' })
+export class AssignFundManagerDto {
+  @ApiProperty({ example: 2, description: 'User who approves expense requests charged to this project code' })
   @IsInt()
   managerId: number;
 }

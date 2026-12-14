@@ -20,6 +20,7 @@ import { Roles } from '../common/roles.decorator.js';
 import { SearchQueryDto } from '../common/search.js';
 import type { User } from '../entities/index.js';
 import {
+  AssignFundManagerDto,
   ExpenseDecisionDto,
   ExpenseDraftDto,
   ExpenseRequestDto,
@@ -29,7 +30,6 @@ import {
   DraftQueryDto,
   FundCodeDto,
   MealRatesDto,
-  SaveFundCodeDto,
 } from './expenses.dto.js';
 import { ExpensesService } from './expenses.service.js';
 
@@ -69,37 +69,28 @@ export class FundCodesController {
   constructor(private readonly expenses: ExpensesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Fund codes and who manages each (admins only)' })
+  @ApiOperation({ summary: 'Every project code (used as the fund code) and who approves expenses charged to it (admins only)' })
   @ApiOkResponse({ type: [FundCodeDto] })
   findAll() {
     return this.expenses.fundCodes();
   }
 
-  @Post()
-  @ApiOperation({ summary: 'Add a fund code and its manager (admins only)' })
-  @ApiCreatedResponse({ type: FundCodeDto })
-  @ApiConflictResponse({ description: 'The fund code already exists' })
-  @ApiBadRequestResponse({ description: 'Invalid code, or the manager is not an active user' })
-  create(@Body() dto: SaveFundCodeDto) {
-    return this.expenses.createFundCode(dto);
-  }
-
-  @Patch(':id')
-  @ApiOperation({ summary: 'Change a fund code or its manager (admins only). Pending expense requests keep their approver.' })
+  @Put(':projectId/manager')
+  @ApiOperation({ summary: "Assign or change the manager of a project's fund code (admins only). Pending expense requests keep their approver." })
   @ApiOkResponse({ type: FundCodeDto })
-  @ApiConflictResponse({ description: 'Another fund code already uses that code' })
-  @ApiNotFoundResponse()
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: SaveFundCodeDto) {
-    return this.expenses.updateFundCode(id, dto);
+  @ApiBadRequestResponse({ description: 'The manager is not an active user' })
+  @ApiNotFoundResponse({ description: 'Project not found' })
+  assign(@Param('projectId', ParseIntPipe) projectId: number, @Body() dto: AssignFundManagerDto) {
+    return this.expenses.assignFundManager(projectId, dto);
   }
 
-  @Delete(':id')
+  @Delete(':projectId/manager')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Remove a fund code (admins only). Existing expense requests are kept.' })
+  @ApiOperation({ summary: "Remove the manager from a project's fund code (admins only). Existing expense requests are kept." })
   @ApiNoContentResponse()
-  @ApiNotFoundResponse()
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.expenses.deleteFundCode(id);
+  @ApiNotFoundResponse({ description: 'Project not found' })
+  unassign(@Param('projectId', ParseIntPipe) projectId: number) {
+    return this.expenses.removeFundManager(projectId);
   }
 }
 

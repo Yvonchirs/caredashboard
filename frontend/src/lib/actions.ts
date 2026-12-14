@@ -427,38 +427,26 @@ export async function saveMealRates(_state: FormState, formData: FormData): Prom
   return { success: "Meal rates saved." };
 }
 
-function fundCodeBody(formData: FormData) {
-  return { code: text(formData, "code"), name: text(formData, "name") || undefined, managerId: Number(text(formData, "managerId")) };
-}
-
-export async function createFundCode(_state: FormState, formData: FormData): Promise<FormState> {
+export async function assignFundManager(_state: FormState, formData: FormData): Promise<FormState> {
+  const projectId = Number(text(formData, "projectId"));
+  if (!projectId) return { error: "Choose a project code." };
   try {
-    await api("/fund-codes", { method: "POST", body: fundCodeBody(formData) });
+    await api(`/fund-codes/${projectId}/manager`, { method: "PUT", body: { managerId: Number(text(formData, "managerId")) } });
   } catch (error) {
     return { error: errorMessage(error) };
   }
   revalidatePath("/admin/expenses");
-  return { success: "Fund code added." };
+  return { success: "Manager assigned." };
 }
 
-export async function updateFundCode(id: number, _state: FormState, formData: FormData): Promise<FormState> {
+export async function removeFundManager(projectId: number): Promise<FormState> {
   try {
-    await api(`/fund-codes/${id}`, { method: "PATCH", body: fundCodeBody(formData) });
+    await api(`/fund-codes/${projectId}/manager`, { method: "DELETE" });
   } catch (error) {
     return { error: errorMessage(error) };
   }
   revalidatePath("/admin/expenses");
-  return { success: "Fund code saved." };
-}
-
-export async function deleteFundCode(id: number): Promise<FormState> {
-  try {
-    await api(`/fund-codes/${id}`, { method: "DELETE" });
-  } catch (error) {
-    return { error: errorMessage(error) };
-  }
-  revalidatePath("/admin/expenses");
-  return { success: "Fund code removed." };
+  return { success: "Manager removed." };
 }
 
 /** Meal tick boxes are named "<date>:<meal>". */

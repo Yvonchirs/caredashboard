@@ -5,7 +5,6 @@ import { hashPassword } from '../common/password.util.js';
 import {
   Activity,
   ExpenseRequest,
-  FundCode,
   MealRate,
   Notice,
   Project,
@@ -208,7 +207,7 @@ export class DatabaseSeeder extends Seeder {
       departureTime: '07:00',
       returnDate: addDays(today, 5),
       returnTime: '18:00',
-      fundCode: 'CA792',
+      fundCode: 'WEE',
       projectId: 'CCANRW0012',
       activityId: '3.8',
     });
@@ -222,7 +221,7 @@ export class DatabaseSeeder extends Seeder {
       departureTime: '06:30',
       returnDate: addDays(monday, 3),
       returnTime: '19:00',
-      fundCode: 'CA815',
+      fundCode: 'CRA',
       projectId: 'CCANRW0031',
       status: 'approved',
       decisionComment: 'Approved. Share the training report when you are back.',
@@ -243,16 +242,16 @@ export class DatabaseSeeder extends Seeder {
       decidedAt: new Date(),
     });
 
-    // Expenses: placeholder meal rates (RWF), and fund code managers who differ from the line managers.
+    // Expenses: placeholder meal rates (RWF), and project (fund code) managers who differ from the line managers.
     const rates = { breakfast: 5000, lunch: 10000, dinner: 10000 };
     for (const [meal, amount] of Object.entries(rates)) em.create(MealRate, { meal: meal as keyof typeof rates, amount });
-    em.create(FundCode, { code: 'CA792', name: "Women's economic empowerment award", manager: grace });
+    projects.get('WEE')!.fundManager = grace;
     const emmanuel = byFirstName('Emmanuel');
     // Expense controllers check requests against the policy before the fund code manager sees them.
     emmanuel.isExpenseController = true;
     diane.isExpenseController = true;
     const step = (action: 'submitted' | 'checked', by: User) => ({ action, by: { id: by.id, name: by.name }, at: new Date().toISOString(), comment: null });
-    em.create(FundCode, { code: 'CA815', name: 'Climate-resilient agriculture award', manager: emmanuel });
+    projects.get('CRA')!.fundManager = emmanuel;
 
     const priced = (days: { breakfast: boolean; lunch: boolean; dinner: boolean }[]) => ({
       breakfastRate: rates.breakfast,
@@ -267,7 +266,7 @@ export class DatabaseSeeder extends Seeder {
       travel: ericTrip,
       requester: byFirstName('Eric'),
       approver: emmanuel,
-      fundCode: 'CA815',
+      fundCode: 'CRA',
       days: ericDays,
       ...priced(ericDays),
       status: 'pending',
@@ -287,7 +286,7 @@ export class DatabaseSeeder extends Seeder {
       departureTime: '07:30',
       returnDate: addDays(today, -8),
       returnTime: '17:30',
-      fundCode: 'CA792',
+      fundCode: 'WEE',
       projectId: 'CCANRW0012',
       activityId: '2.4',
       status: 'approved',
@@ -325,7 +324,7 @@ export class DatabaseSeeder extends Seeder {
       travel: patrickTrip,
       requester: byFirstName('Patrick'),
       approver: grace,
-      fundCode: 'CA792',
+      fundCode: 'WEE',
       days: patrickDays,
       ...priced(patrickDays),
       history: [step('submitted', byFirstName('Patrick'))],
