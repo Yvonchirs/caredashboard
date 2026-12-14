@@ -53,7 +53,6 @@ export function SignOffForm({
   const [padKey, setPadKey] = useState(0);
   const [signature, setSignature] = useState<string | null>(null);
   const [location, setLocation] = useState<Location>({ status: "idle" });
-  const [missingSignature, setMissingSignature] = useState(false);
   const [submitting, startTransition] = useTransition();
 
   const [state, dispatch] = useActionState(async (previous: Awaited<ReturnType<typeof recordTravelSignOff>>, formData: FormData) => {
@@ -66,7 +65,6 @@ export function SignOffForm({
     formRef.current?.reset();
     setSignature(null);
     setLocation({ status: "idle" });
-    setMissingSignature(false);
     setPadKey((key) => key + 1);
     setKind(null);
   }
@@ -87,16 +85,12 @@ export function SignOffForm({
 
   function changeSignature(dataUrl: string | null) {
     setSignature(dataUrl);
-    if (dataUrl) setMissingSignature(false);
-    else setLocation({ status: "idle" });
+    if (!dataUrl) setLocation({ status: "idle" });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!signature) {
-      setMissingSignature(true);
-      return;
-    }
+    if (!signature) return;
     const formData = new FormData(event.currentTarget);
     startTransition(() => dispatch(formData));
   }
@@ -213,7 +207,6 @@ export function SignOffForm({
               )}
             </div>
           </div>
-          {missingSignature && <p className="text-sm text-danger">Ask the appointed authority to sign before saving.</p>}
         </div>
       </fieldset>
 
@@ -223,7 +216,7 @@ export function SignOffForm({
       <input type="hidden" name="accuracy" value={located?.accuracy ?? ""} />
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={submitting || location.status === "locating"}>
+        <Button type="submit" disabled={!signature || submitting || location.status === "locating"}>
           {submitting && <LoaderCircle className="animate-spin" aria-hidden />}
           {submitting ? "Saving" : `Save ${verb}`}
         </Button>
@@ -232,7 +225,8 @@ export function SignOffForm({
             Cancel
           </Button>
         )}
-        {location.status === "locating" && <span className="text-xs text-ink-subtle">Waiting for the GPS position…</span>}
+        {!signature && <span className="text-xs text-ink-subtle">Saving is possible once the authority has signed.</span>}
+        {signature && location.status === "locating" && <span className="text-xs text-ink-subtle">Waiting for the GPS position…</span>}
       </div>
     </form>
   );
