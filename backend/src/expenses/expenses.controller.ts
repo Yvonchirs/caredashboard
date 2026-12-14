@@ -133,6 +133,14 @@ export class ExpenseRequestsController {
     return this.expenses.toCheck(user, q);
   }
 
+  @Get('ready-for-finance')
+  @ApiOperation({ summary: 'Every checked and approved request, ready for its finance pack, newest first, optionally searched (controllers and admins)' })
+  @ApiOkResponse({ type: [ExpenseRequestDto] })
+  @ApiForbiddenResponse({ description: 'Not an expense controller or admin' })
+  readyForFinance(@CurrentUser() user: User, @Query() { q }: SearchQueryDto) {
+    return this.expenses.readyForFinance(user, q);
+  }
+
   @Get('draft')
   @ApiOperation({ summary: 'Prepare a new expense request for an approved trip: its days, the meal rates, its kind and who would approve' })
   @ApiOkResponse({ type: ExpenseDraftDto })

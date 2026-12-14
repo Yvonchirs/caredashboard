@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
@@ -13,15 +13,25 @@ import { ExpenseStatusBadge } from "./expense-ui";
 
 export const metadata: Metadata = { title: "Expenses" };
 
-type Tab = "mine" | "checks" | "approvals" | "all";
+type Tab = "mine" | "checks" | "approvals" | "finance" | "all";
+
+const ENDPOINT: Record<Tab, string> = {
+  mine: "/expense-requests/mine",
+  checks: "/expense-requests/checks",
+  approvals: "/expense-requests/approvals",
+  finance: "/expense-requests/ready-for-finance",
+  all: "/expense-requests",
+};
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const user = await requireUser();
   const isAdmin = user.role === "admin";
-  const [mine, checks, approvals, all] = await Promise.all([
+  const seesFinance = user.isExpenseController || isAdmin;
+  const [mine, checks, approvals, finance, all] = await Promise.all([
     api<ExpenseRequest[]>("/expense-requests/mine"),
     user.isExpenseController ? api<ExpenseRequest[]>("/expense-requests/checks") : Promise.resolve([]),
     api<ExpenseRequest[]>("/expense-requests/approvals"),
+    seesFinance ? api<ExpenseRequest[]>(ENDPOINT.finance) : Promise.resolve([]),
     isAdmin ? api<ExpenseRequest[]>("/expense-requests") : Promise.resolve([]),
   ]);
   const toCheck = checks.filter((request) => request.status === "checking").length;
@@ -31,15 +41,16 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
     { id: "mine", label: "My requests", show: true },
     { id: "checks", label: "To check", count: toCheck, show: user.isExpenseController },
     { id: "approvals", label: "To approve", count: waiting, show: approvals.length > 0 },
+    { id: "finance", label: "Ready for finance", show: seesFinance },
     { id: "all", label: "All requests", show: isAdmin },
   ];
   const visible = tabs.filter((tab) => tab.show);
   const params = await searchParams;
   const tab = visible.find((t) => t.id === params.tab)?.id ?? (toCheck > 0 ? "checks" : waiting > 0 ? "approvals" : "mine");
-  const unfiltered = { mine, checks, approvals, all }[tab];
+  const unfiltered = { mine, checks, approvals, finance, all }[tab];
   const q = readSearch(params.q);
   const requests = q
-    ? await api<ExpenseRequest[]>(`/expense-requests${tab === "all" ? "" : `/${tab}`}?${new URLSearchParams({ q })}`)
+    ? await api<ExpenseRequest[]>(`${ENDPOINT[tab]}?${new URLSearchParams({ q })}`)
     : unfiltered;
 
   return (
@@ -90,7 +101,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
               <span className="font-bold text-ink">Claim reimbursement</span>.
             </>
           ) : (
-            "No expense requests here yet."
+            tab === "finance" ? "No request has been checked and approved yet." : "No expense requests here yet."
           )}
         </p>
       ) : (
@@ -147,7 +158,20 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                         {tab !== "approvals" && ` · approver ${request.approver.name}`}
                       </p>
                     </td>
-                    <td className="px-5 py-4 text-right font-bold tabular">{formatRwf(request.total)}</td>
+                    <td className="px-5 py-4 text-right">
+                      <p className="font-bold tabular">{formatRwf(request.total)}</p>
+                      {tab === "finance" && (
+                        <a
+                          href={`/expenses/${request.id}/finance-pack`}
+                          download
+                          className="relative z-10 mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-ink underline hover:text-brand-dark"
+                          aria-label={`Download finance pack for request #${request.id}`}
+                        >
+                          <Download className="size-3.5" aria-hidden />
+                          Finance pack
+                        </a>
+                      )}
+                    </td>
                     <td className="py-4 pr-4">
                       <ChevronRight className="size-4 text-ink-subtle" aria-hidden />
                     </td>

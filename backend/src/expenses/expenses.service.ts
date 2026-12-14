@@ -121,6 +121,12 @@ export class ExpensesService {
     return this.list({ requester: { $ne: user.id }, $or: [{ status: 'checking' }, { checkedBy: user }] }, q);
   }
 
+  /** Checked and approved requests, whose finance pack can be downloaded. */
+  async readyForFinance(user: User, q?: string) {
+    if (!user.isExpenseController && user.role !== 'admin') throw new ForbiddenException('Only expense controllers and admins can see this list');
+    return this.list({ status: 'approved', checkedBy: { $ne: null } }, q);
+  }
+
   async all(q?: string) {
     return this.list({}, q);
   }
