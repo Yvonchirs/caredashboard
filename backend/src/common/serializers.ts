@@ -1,6 +1,6 @@
 import { wrap } from '@mikro-orm/core';
 import { computeActivityStatus } from './date.util.js';
-import type { Activity, AdvanceRequest, FundCode, Notice, Project, TravelRequest, TravelSignOff, User } from '../entities/index.js';
+import type { Activity, ExpenseRequest, FundCode, Notice, Project, TravelRequest, TravelSignOff, User } from '../entities/index.js';
 
 export function serializeUser(user: User) {
   return {
@@ -123,19 +123,20 @@ export function serializeFundCode(fundCode: FundCode) {
   };
 }
 
-export function serializeAdvanceRequest(advance: AdvanceRequest) {
+export function serializeExpenseRequest(request: ExpenseRequest) {
   return {
-    id: advance.id,
-    travel: serializeTravelRequest(advance.travel),
-    requester: serializeStaffRef(advance.requester),
-    approver: serializeStaffRef(advance.approver),
-    fundCode: advance.fundCode,
-    days: advance.days,
-    rates: { breakfast: advance.breakfastRate, lunch: advance.lunchRate, dinner: advance.dinnerRate },
-    total: advance.total,
-    status: advance.status,
-    decisionComment: advance.decisionComment ?? null,
-    decidedAt: advance.decidedAt ?? null,
-    createdAt: advance.createdAt,
+    id: request.id,
+    kind: request.kind,
+    travel: serializeTravelRequest(request.travel),
+    requester: serializeStaffRef(request.requester),
+    approver: serializeStaffRef(request.approver),
+    fundCode: request.fundCode,
+    days: request.days,
+    rates: { breakfast: request.breakfastRate, lunch: request.lunchRate, dinner: request.dinnerRate },
+    total: request.total,
+    status: request.status,
+    decisionComment: request.decisionComment ?? null,
+    decidedAt: request.decidedAt ?? null,
+    createdAt: request.createdAt,
   };
 }

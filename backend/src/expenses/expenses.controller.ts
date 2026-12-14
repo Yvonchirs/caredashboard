@@ -17,10 +17,10 @@ import { CurrentUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
 import type { User } from '../entities/index.js';
 import {
-  AdvanceDecisionDto,
-  AdvanceDraftDto,
-  AdvanceRequestDto,
-  CreateAdvanceRequestDto,
+  ExpenseDecisionDto,
+  ExpenseDraftDto,
+  ExpenseRequestDto,
+  CreateExpenseRequestDto,
   DraftQueryDto,
   FundCodeDto,
   MealRatesDto,
@@ -37,7 +37,7 @@ export class MealRatesController {
   constructor(private readonly expenses: ExpensesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Amount (RWF) paid per breakfast, lunch and dinner in travel advances' })
+  @ApiOperation({ summary: 'Amount (RWF) paid per breakfast, lunch and dinner in travel advances and reimbursement claims' })
   @ApiOkResponse({ type: MealRatesDto })
   get() {
     return this.expenses.rates();
@@ -80,7 +80,7 @@ export class FundCodesController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Change a fund code or its manager (admins only). Pending advances keep their approver.' })
+  @ApiOperation({ summary: 'Change a fund code or its manager (admins only). Pending expense requests keep their approver.' })
   @ApiOkResponse({ type: FundCodeDto })
   @ApiConflictResponse({ description: 'Another fund code already uses that code' })
   @ApiNotFoundResponse()
@@ -90,7 +90,7 @@ export class FundCodesController {
 
   @Delete(':id')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Remove a fund code (admins only). Existing advances are kept.' })
+  @ApiOperation({ summary: 'Remove a fund code (admins only). Existing expense requests are kept.' })
   @ApiNoContentResponse()
   @ApiNotFoundResponse()
   remove(@Param('id', ParseIntPipe) id: number) {
@@ -98,31 +98,31 @@ export class FundCodesController {
   }
 }
 
-@ApiTags('Expenses: advance requests')
+@ApiTags('Expenses: advances and reimbursement claims')
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Not signed in' })
-@Controller('advance-requests')
+@Controller('expense-requests')
 @UseGuards(AuthGuard)
-export class AdvanceRequestsController {
+export class ExpenseRequestsController {
   constructor(private readonly expenses: ExpensesService) {}
 
   @Get('mine')
-  @ApiOperation({ summary: "The signed-in user's advance requests, newest first" })
-  @ApiOkResponse({ type: [AdvanceRequestDto] })
+  @ApiOperation({ summary: "The signed-in user's expense requests, newest first" })
+  @ApiOkResponse({ type: [ExpenseRequestDto] })
   mine(@CurrentUser() user: User) {
     return this.expenses.mine(user);
   }
 
   @Get('approvals')
-  @ApiOperation({ summary: 'Advance requests on fund codes the signed-in user manages, newest first' })
-  @ApiOkResponse({ type: [AdvanceRequestDto] })
+  @ApiOperation({ summary: 'Expense requests on fund codes the signed-in user manages, newest first' })
+  @ApiOkResponse({ type: [ExpenseRequestDto] })
   approvals(@CurrentUser() user: User) {
     return this.expenses.toApprove(user);
   }
 
   @Get('draft')
-  @ApiOperation({ summary: 'Prepare a new advance for an approved trip: its days, the meal rates and who would approve' })
-  @ApiOkResponse({ type: AdvanceDraftDto })
+  @ApiOperation({ summary: 'Prepare a new expense request for an approved trip: its days, the meal rates, its kind and who would approve' })
+  @ApiOkResponse({ type: ExpenseDraftDto })
   @ApiNotFoundResponse({ description: 'Not your trip' })
   @ApiBadRequestResponse({ description: 'The trip is not approved' })
   draft(@CurrentUser() user: User, @Query() query: DraftQueryDto) {
@@ -131,16 +131,16 @@ export class AdvanceRequestsController {
 
   @Get()
   @Roles(['admin'])
-  @ApiOperation({ summary: 'Every advance request, newest first (admins only)' })
-  @ApiOkResponse({ type: [AdvanceRequestDto] })
+  @ApiOperation({ summary: 'Every expense request, newest first (admins only)' })
+  @ApiOkResponse({ type: [ExpenseRequestDto] })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   all() {
     return this.expenses.all();
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'One advance request (its requester, fund code manager or an admin)' })
-  @ApiOkResponse({ type: AdvanceRequestDto })
+  @ApiOperation({ summary: 'One expense request (its requester, fund code manager or an admin)' })
+  @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse()
   @ApiNotFoundResponse()
   findOne(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number) {
@@ -148,38 +148,38 @@ export class AdvanceRequestsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Ask for a meal advance on an approved trip; it goes to the trip's fund code manager" })
-  @ApiCreatedResponse({ type: AdvanceRequestDto })
+  @ApiOperation({ summary: "Ask for meal money on an approved trip: an advance before or during it, a reimbursement claim once it is over. It goes to the trip's fund code manager." })
+  @ApiCreatedResponse({ type: ExpenseRequestDto })
   @ApiBadRequestResponse({ description: 'Trip not approved, no fund code manager, no meals ticked or rates not set' })
-  @ApiConflictResponse({ description: 'The trip already has a pending or approved advance' })
-  create(@CurrentUser() user: User, @Body() dto: CreateAdvanceRequestDto) {
+  @ApiConflictResponse({ description: 'The trip already has a pending or approved advance or claim' })
+  create(@CurrentUser() user: User, @Body() dto: CreateExpenseRequestDto) {
     return this.expenses.create(user, dto);
   }
 
   @Post(':id/approve')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Approve a pending advance (the fund code manager only)' })
-  @ApiOkResponse({ type: AdvanceRequestDto })
+  @ApiOperation({ summary: 'Approve a pending request (the fund code manager only)' })
+  @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse({ description: 'Not the fund code manager' })
   @ApiBadRequestResponse({ description: 'No longer pending' })
-  approve(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: AdvanceDecisionDto) {
+  approve(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: ExpenseDecisionDto) {
     return this.expenses.decide(user, id, true, dto.comment);
   }
 
   @Post(':id/reject')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Reject a pending advance (the fund code manager only)' })
-  @ApiOkResponse({ type: AdvanceRequestDto })
+  @ApiOperation({ summary: 'Reject a pending request (the fund code manager only)' })
+  @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse({ description: 'Not the fund code manager' })
   @ApiBadRequestResponse({ description: 'No longer pending' })
-  reject(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: AdvanceDecisionDto) {
+  reject(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: ExpenseDecisionDto) {
     return this.expenses.decide(user, id, false, dto.comment);
   }
 
   @Post(':id/cancel')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Withdraw a pending advance (its requester only)' })
-  @ApiOkResponse({ type: AdvanceRequestDto })
+  @ApiOperation({ summary: 'Withdraw a pending request (its requester only)' })
+  @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse({ description: 'Not the requester' })
   @ApiBadRequestResponse({ description: 'No longer pending' })
   cancel(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number) {

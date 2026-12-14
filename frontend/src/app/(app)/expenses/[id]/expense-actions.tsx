@@ -4,10 +4,10 @@ import { Check, X } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Button, Field, Textarea } from "@/components/ui";
-import { cancelAdvanceRequest, decideAdvanceRequest } from "@/lib/actions";
+import { cancelExpenseRequest, decideExpenseRequest } from "@/lib/actions";
 import type { FormState } from "@/lib/types";
 
-export function CancelAdvanceButton({ id }: { id: number }) {
+export function CancelExpenseButton({ id }: { id: number }) {
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<FormState>();
   return (
@@ -17,7 +17,7 @@ export function CancelAdvanceButton({ id }: { id: number }) {
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
-            if (confirm("Cancel this advance request?")) setResult(await cancelAdvanceRequest(id));
+            if (confirm("Cancel this request?")) setResult(await cancelExpenseRequest(id));
           })
         }
       >
@@ -28,9 +28,9 @@ export function CancelAdvanceButton({ id }: { id: number }) {
   );
 }
 
-export function AdvanceDecisionForm({ id, requester }: { id: number; requester: string }) {
-  const [approveState, approve] = useActionState(decideAdvanceRequest.bind(null, id, "approve"), undefined);
-  const [rejectState, reject] = useActionState(decideAdvanceRequest.bind(null, id, "reject"), undefined);
+export function ExpenseDecisionForm({ id, requester }: { id: number; requester: string }) {
+  const [approveState, approve] = useActionState(decideExpenseRequest.bind(null, id, "approve"), undefined);
+  const [rejectState, reject] = useActionState(decideExpenseRequest.bind(null, id, "reject"), undefined);
   const error = approveState?.error ?? rejectState?.error;
 
   return (

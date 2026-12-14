@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatShortDate, formatWeekday } from "@/lib/dates";
 import { formatRwf } from "@/lib/money";
-import { MEALS, type AdvanceDay, type Meal, type MealRates } from "@/lib/types";
+import { MEALS, type ExpenseDay, type Meal, type MealRates } from "@/lib/types";
 
 export const dayTotal = (day: Record<Meal, boolean>, rates: MealRates) =>
   MEALS.reduce((sum, { key }) => sum + (day[key] ? rates[key] : 0), 0);
@@ -78,7 +78,7 @@ export function MealTable({
 }
 
 /** Read-only grid of the meals asked for. */
-export function MealSummary({ days, rates }: { days: AdvanceDay[]; rates: MealRates }) {
+export function MealSummary({ days, rates }: { days: ExpenseDay[]; rates: MealRates }) {
   const byDate = new Map(days.map((day) => [day.date, day]));
   return (
     <MealTable

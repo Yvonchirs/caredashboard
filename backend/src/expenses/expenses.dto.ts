@@ -15,12 +15,12 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ISO_DATE } from '../common/date.util.js';
-import { ADVANCE_STATUSES, type AdvanceStatus } from '../entities/index.js';
+import { EXPENSE_KINDS, EXPENSE_STATUSES, type ExpenseKind, type ExpenseStatus } from '../entities/index.js';
 import { TravelRequestDto } from '../travel/travel.dto.js';
 import { StaffRefDto } from '../users/users.dto.js';
 
-/** Longest trip an advance can cover. */
-export const MAX_ADVANCE_DAYS = 60;
+/** Longest trip an expense request can cover. */
+export const MAX_EXPENSE_DAYS = 60;
 const MAX_RATE = 10_000_000;
 
 export class MealRatesDto {
@@ -33,7 +33,7 @@ export class FundCodeDto {
   @ApiProperty() id: number;
   @ApiProperty({ example: 'CA792' }) code: string;
   @ApiProperty({ type: String, nullable: true, example: 'Women’s economic empowerment award' }) name: string | null;
-  @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Approves advances charged to this fund code' })
+  @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Approves expense requests charged to this fund code' })
   manager: StaffRefDto | null;
 }
 
@@ -49,57 +49,59 @@ export class SaveFundCodeDto {
   @MaxLength(160)
   name?: string;
 
-  @ApiProperty({ example: 2, description: 'User who approves advances for this fund code' })
+  @ApiProperty({ example: 2, description: 'User who approves expense requests for this fund code' })
   @IsInt()
   managerId: number;
 }
 
-export class AdvanceDayDto {
+export class ExpenseDayDto {
   @ApiProperty({ example: '2026-12-14' }) @Matches(ISO_DATE, { message: 'date must be in YYYY-MM-DD format' }) date: string;
   @ApiProperty() @IsBoolean() breakfast: boolean;
   @ApiProperty() @IsBoolean() lunch: boolean;
   @ApiProperty() @IsBoolean() dinner: boolean;
 }
 
-export class AdvanceRequestDto {
+export class ExpenseRequestDto {
   @ApiProperty() id: number;
+  @ApiProperty({ enum: EXPENSE_KINDS, description: 'advance (before or during the trip) or reimbursement (after it)' }) kind: ExpenseKind;
   @ApiProperty({ type: TravelRequestDto, description: 'The approved trip, with the accounting codes' }) travel: TravelRequestDto;
   @ApiProperty({ type: StaffRefDto }) requester: StaffRefDto;
   @ApiProperty({ type: StaffRefDto, description: 'Manager of the fund code, who approves or rejects' }) approver: StaffRefDto;
   @ApiProperty({ example: 'CA792' }) fundCode: string;
-  @ApiProperty({ type: [AdvanceDayDto], description: 'Every day of the trip, with the meals asked for' }) days: AdvanceDayDto[];
+  @ApiProperty({ type: [ExpenseDayDto], description: 'Every day of the trip, with the meals asked for' }) days: ExpenseDayDto[];
   @ApiProperty({ type: MealRatesDto, description: 'Rates in force when the request was submitted' }) rates: MealRatesDto;
   @ApiProperty({ example: 50000, description: 'RWF' }) total: number;
-  @ApiProperty({ enum: ADVANCE_STATUSES }) status: AdvanceStatus;
+  @ApiProperty({ enum: EXPENSE_STATUSES }) status: ExpenseStatus;
   @ApiProperty({ type: String, nullable: true }) decisionComment: string | null;
   @ApiProperty({ type: Date, nullable: true }) decidedAt: Date | null;
   @ApiProperty() createdAt: Date;
 }
 
-export class AdvanceDraftDto {
+export class ExpenseDraftDto {
   @ApiProperty({ type: TravelRequestDto }) travel: TravelRequestDto;
   @ApiProperty({ type: [String], example: ['2026-12-14', '2026-12-15'], description: 'Each day from departure to return' }) dates: string[];
   @ApiProperty({ type: MealRatesDto }) rates: MealRatesDto;
+  @ApiProperty({ enum: EXPENSE_KINDS, description: 'reimbursement once the trip is over, advance before that' }) kind: ExpenseKind;
   @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Who the request would go to' }) approver: StaffRefDto | null;
-  @ApiProperty({ type: String, nullable: true, description: 'Why an advance cannot be requested yet, if so' }) blocker: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Why the request cannot be submitted, if so' }) blocker: string | null;
 }
 
 export class DraftQueryDto {
   @ApiProperty({ description: 'Approved travel request id' }) @Type(() => Number) @IsInt() travelId: number;
 }
 
-export class CreateAdvanceRequestDto {
+export class CreateExpenseRequestDto {
   @ApiProperty({ description: 'Approved travel request id' }) @IsInt() travelId: number;
 
-  @ApiProperty({ type: [AdvanceDayDto] })
+  @ApiProperty({ type: [ExpenseDayDto] })
   @ValidateNested({ each: true })
-  @Type(() => AdvanceDayDto)
+  @Type(() => ExpenseDayDto)
   @ArrayMinSize(1)
-  @ArrayMaxSize(MAX_ADVANCE_DAYS)
-  days: AdvanceDayDto[];
+  @ArrayMaxSize(MAX_EXPENSE_DAYS)
+  days: ExpenseDayDto[];
 }
 
-export class AdvanceDecisionDto {
+export class ExpenseDecisionDto {
   @ApiPropertyOptional({ example: 'Approved. Collect the cash from finance.' })
   @IsOptional()
   @IsString()

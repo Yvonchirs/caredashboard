@@ -1,22 +1,23 @@
 import { EntityManager } from '@mikro-orm/sqlite';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { addDays, daysBetween } from '../common/date.util.js';
-import { serializeAdvanceRequest, serializeFundCode, serializeStaffRef, serializeTravelRequest } from '../common/serializers.js';
+import { addDays, daysBetween, nowInAppTz } from '../common/date.util.js';
+import { serializeExpenseRequest, serializeFundCode, serializeStaffRef, serializeTravelRequest } from '../common/serializers.js';
 import {
-  AdvanceRequest,
+  ExpenseRequest,
   FundCode,
   MEALS,
-  type AdvanceDay,
+  type ExpenseDay,
+  type ExpenseKind,
   type Meal,
   MealRate,
   normalizeFundCode,
   TravelRequest,
   User,
 } from '../entities/index.js';
-import { advanceDecisionEmail, advanceRequestEmail } from '../mail/mail-templates.js';
+import { expenseDecisionEmail, expenseRequestEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
-import { type CreateAdvanceRequestDto, MAX_ADVANCE_DAYS, type MealRatesDto, type SaveFundCodeDto } from './expenses.dto.js';
+import { type CreateExpenseRequestDto, MAX_EXPENSE_DAYS, type MealRatesDto, type SaveFundCodeDto } from './expenses.dto.js';
 
 type Rates = Record<Meal, number>;
 
@@ -79,7 +80,7 @@ export class ExpensesService {
     await this.em.remove(fundCode).flush();
   }
 
-  // Advance requests
+  // Expense requests: an advance before or during the trip, a reimbursement claim once it is over
 
   async mine(user: User) {
     return this.list({ requester: user });
@@ -94,32 +95,33 @@ export class ExpensesService {
   }
 
   async findOne(user: User, id: number) {
-    return serializeAdvanceRequest(await this.load(user, id));
+    return serializeExpenseRequest(await this.load(user, id));
   }
 
-  /** What the new-advance form needs for a trip, and why it can't be submitted yet, if so. */
+  /** What the new-request form needs for a trip, and why it can't be submitted, if so. */
   async draft(user: User, travelId: number) {
     const travel = await this.loadOwnApprovedTravel(user, travelId);
     const rates = await this.rates();
     const { approver, blocker: fundBlocker } = await this.findApprover(user, travel);
-    const open = await this.openAdvance(travel);
+    const open = await this.openRequest(travel);
     const blocker =
-      (open && `This trip already has an advance request (#${open.id}, ${open.status}).`) ||
+      (open && this.openMessage(open)) ||
       fundBlocker ||
       (MEALS.every((meal) => rates[meal] === 0) ? 'Meal rates have not been set yet. Ask an administrator to set them.' : null);
     return {
       travel: serializeTravelRequest(travel),
       dates: this.tripDates(travel),
       rates,
+      kind: this.kindFor(travel),
       approver: approver ? serializeStaffRef(approver) : null,
       blocker,
     };
   }
 
-  async create(user: User, dto: CreateAdvanceRequestDto) {
+  async create(user: User, dto: CreateExpenseRequestDto) {
     const travel = await this.loadOwnApprovedTravel(user, dto.travelId);
-    const open = await this.openAdvance(travel);
-    if (open) throw new ConflictException(`This trip already has an advance request (#${open.id}, ${open.status})`);
+    const open = await this.openRequest(travel);
+    if (open) throw new ConflictException(this.openMessage(open));
     const { approver, blocker } = await this.findApprover(user, travel);
     if (!approver) throw new BadRequestException(blocker);
 
@@ -128,7 +130,7 @@ export class ExpensesService {
     if (byDate.size !== dto.days.length) throw new BadRequestException('Each date can only appear once');
     const outside = [...byDate.keys()].find((date) => !dates.includes(date));
     if (outside) throw new BadRequestException(`${outside} is not a day of this trip`);
-    const days: AdvanceDay[] = dates.map((date) => {
+    const days: ExpenseDay[] = dates.map((date) => {
       const day = byDate.get(date);
       return { date, breakfast: !!day?.breakfast, lunch: !!day?.lunch, dinner: !!day?.dinner };
     });
@@ -139,7 +141,8 @@ export class ExpensesService {
     const unpriced = MEALS.filter((meal) => counts[meal] > 0 && rates[meal] === 0);
     if (unpriced.length) throw new BadRequestException(`No rate is set for ${unpriced.join(' and ')}. Ask an administrator to set it.`);
 
-    const advance = this.em.create(AdvanceRequest, {
+    const request = this.em.create(ExpenseRequest, {
+      kind: this.kindFor(travel),
       travel,
       requester: user,
       approver,
@@ -151,59 +154,61 @@ export class ExpensesService {
       total: MEALS.reduce((sum, meal) => sum + counts[meal] * rates[meal], 0),
     });
     await this.em.flush();
-    await this.mail.send(advanceRequestEmail(approver.email, approver.name, user.name, this.summary(advance), this.link(advance)));
-    return serializeAdvanceRequest(advance);
+    await this.mail.send(expenseRequestEmail(approver.email, request.kind, approver.name, user.name, this.summary(request), this.link(request)));
+    return serializeExpenseRequest(request);
   }
 
   async decide(user: User, id: number, approve: boolean, comment?: string) {
-    const advance = await this.load(user, id);
-    if (advance.approver.id !== user.id) throw new ForbiddenException('Only the fund code manager can approve or reject this advance');
-    this.assertPending(advance);
-    advance.status = approve ? 'approved' : 'rejected';
-    advance.decisionComment = comment?.trim() || null;
-    advance.decidedAt = new Date();
+    const request = await this.load(user, id);
+    if (request.approver.id !== user.id) throw new ForbiddenException('Only the fund code manager can approve or reject this request');
+    this.assertPending(request);
+    request.status = approve ? 'approved' : 'rejected';
+    request.decisionComment = comment?.trim() || null;
+    request.decidedAt = new Date();
     await this.em.flush();
-    const { requester } = advance;
-    await this.mail.send(advanceDecisionEmail(requester.email, requester.name, approve, user.name, this.summary(advance), this.link(advance)));
-    return serializeAdvanceRequest(advance);
+    const { requester } = request;
+    await this.mail.send(
+      expenseDecisionEmail(requester.email, request.kind, requester.name, approve, user.name, this.summary(request), this.link(request)),
+    );
+    return serializeExpenseRequest(request);
   }
 
   async cancel(user: User, id: number) {
-    const advance = await this.load(user, id);
-    if (advance.requester.id !== user.id) throw new ForbiddenException('Only the requester can cancel this advance');
-    this.assertPending(advance);
-    advance.status = 'cancelled';
+    const request = await this.load(user, id);
+    if (request.requester.id !== user.id) throw new ForbiddenException('Only the requester can cancel this request');
+    this.assertPending(request);
+    request.status = 'cancelled';
     await this.em.flush();
-    return serializeAdvanceRequest(advance);
+    return serializeExpenseRequest(request);
   }
 
   private async list(where: Partial<Record<'requester' | 'approver', User>>) {
-    const advances = await this.em.find(AdvanceRequest, where, { populate: POPULATE, orderBy: { createdAt: 'desc', id: 'desc' } });
-    return advances.map(serializeAdvanceRequest);
+    const requests = await this.em.find(ExpenseRequest, where, { populate: POPULATE, orderBy: { createdAt: 'desc', id: 'desc' } });
+    return requests.map(serializeExpenseRequest);
   }
 
   /** Visible to the requester, the fund code manager and admins. */
   private async load(user: User, id: number) {
-    const advance = await this.em.findOne(AdvanceRequest, id, { populate: POPULATE });
-    if (!advance) throw new NotFoundException('Advance request not found');
-    if (user.role !== 'admin' && advance.requester.id !== user.id && advance.approver.id !== user.id) {
-      throw new ForbiddenException('You cannot view this advance request');
+    const request = await this.em.findOne(ExpenseRequest, id, { populate: POPULATE });
+    if (!request) throw new NotFoundException('Expense request not found');
+    if (user.role !== 'admin' && request.requester.id !== user.id && request.approver.id !== user.id) {
+      throw new ForbiddenException('You cannot view this expense request');
     }
-    return advance;
+    return request;
   }
 
   private async loadOwnApprovedTravel(user: User, travelId: number) {
     const travel = await this.em.findOne(TravelRequest, travelId, { populate: ['traveller', 'approver'] });
     if (!travel || travel.traveller.id !== user.id) throw new NotFoundException('Travel request not found');
-    if (travel.status !== 'approved') throw new BadRequestException('An advance can only be requested once the trip is approved');
-    if (daysBetween(travel.departureDate, travel.returnDate) >= MAX_ADVANCE_DAYS) {
-      throw new BadRequestException(`An advance can cover at most ${MAX_ADVANCE_DAYS} days`);
+    if (travel.status !== 'approved') throw new BadRequestException('Expenses can only be requested once the trip is approved');
+    if (daysBetween(travel.departureDate, travel.returnDate) >= MAX_EXPENSE_DAYS) {
+      throw new BadRequestException(`An expense request can cover at most ${MAX_EXPENSE_DAYS} days`);
     }
     return travel;
   }
 
   private async findApprover(user: User, travel: TravelRequest): Promise<{ approver: User | null; blocker: string | null }> {
-    if (!travel.fundCode) return { approver: null, blocker: 'This trip has no fund code, so there is nobody to approve an advance.' };
+    if (!travel.fundCode) return { approver: null, blocker: 'This trip has no fund code, so there is nobody to approve the request.' };
     const code = normalizeFundCode(travel.fundCode);
     const fundCode = await this.em.findOne(FundCode, { code }, { populate: ['manager'] });
     const manager = fundCode?.manager;
@@ -211,13 +216,26 @@ export class ExpensesService {
       return { approver: null, blocker: `Nobody manages fund code ${code} yet. Ask an administrator to set its manager.` };
     }
     if (manager.id === user.id) {
-      return { approver: null, blocker: `You manage fund code ${code}, so you cannot approve your own advance. Ask an administrator.` };
+      return { approver: null, blocker: `You manage fund code ${code}, so you cannot approve your own request. Ask an administrator.` };
     }
     return { approver: manager, blocker: null };
   }
 
-  private async openAdvance(travel: TravelRequest) {
-    return this.em.findOne(AdvanceRequest, { travel, status: { $in: ['pending', 'approved'] } });
+  /** One pending or approved request per trip, of either kind, so nobody is paid twice. */
+  private async openRequest(travel: TravelRequest) {
+    return this.em.findOne(ExpenseRequest, { travel, status: { $in: ['pending', 'approved'] } });
+  }
+
+  private openMessage(open: ExpenseRequest) {
+    const what = open.kind === 'advance' ? 'an advance' : 'a reimbursement claim';
+    return `This trip already has ${what} (#${open.id}, ${open.status}).`;
+  }
+
+  /** The trip is over once its return date and time have passed (end of the day when no time is set), Kigali time. */
+  private kindFor(travel: TravelRequest): ExpenseKind {
+    const { date, time } = nowInAppTz();
+    const over = date > travel.returnDate || (date === travel.returnDate && !!travel.returnTime && time >= travel.returnTime);
+    return over ? 'reimbursement' : 'advance';
   }
 
   private tripDates(travel: TravelRequest) {
@@ -230,15 +248,15 @@ export class ExpensesService {
     return manager;
   }
 
-  private assertPending(advance: AdvanceRequest) {
-    if (advance.status !== 'pending') throw new BadRequestException(`This advance has already been ${advance.status}`);
+  private assertPending(request: ExpenseRequest) {
+    if (request.status !== 'pending') throw new BadRequestException(`This request has already been ${request.status}`);
   }
 
-  private summary(advance: AdvanceRequest) {
-    return `RWF ${rwf.format(advance.total)} for meals on the trip to ${advance.travel.destination} (fund code ${advance.fundCode})`;
+  private summary(request: ExpenseRequest) {
+    return `RWF ${rwf.format(request.total)} for meals on the trip to ${request.travel.destination} (fund code ${request.fundCode})`;
   }
 
-  private link(advance: AdvanceRequest) {
-    return `${(this.config.get<string>('APP_URL') ?? 'http://localhost:3000').replace(/\/$/, '')}/expenses/${advance.id}`;
+  private link(request: ExpenseRequest) {
+    return `${(this.config.get<string>('APP_URL') ?? 'http://localhost:3000').replace(/\/$/, '')}/expenses/${request.id}`;
   }
 }

@@ -4,7 +4,7 @@ import { addDays, toIsoDate } from '../common/date.util.js';
 import { hashPassword } from '../common/password.util.js';
 import {
   Activity,
-  AdvanceRequest,
+  ExpenseRequest,
   FundCode,
   MealRate,
   Notice,
@@ -242,25 +242,58 @@ export class DatabaseSeeder extends Seeder {
       decidedAt: new Date(),
     });
 
-    // Travel advances: placeholder meal rates (RWF), and fund code managers who differ from the line managers.
+    // Expenses: placeholder meal rates (RWF), and fund code managers who differ from the line managers.
     const rates = { breakfast: 5000, lunch: 10000, dinner: 10000 };
     for (const [meal, amount] of Object.entries(rates)) em.create(MealRate, { meal: meal as keyof typeof rates, amount });
     em.create(FundCode, { code: 'CA792', name: "Women's economic empowerment award", manager: grace });
     const emmanuel = byFirstName('Emmanuel');
     em.create(FundCode, { code: 'CA815', name: 'Climate-resilient agriculture award', manager: emmanuel });
 
-    const days = [0, 1, 2].map((i) => ({ date: addDays(monday, 1 + i), breakfast: i > 0, lunch: true, dinner: i < 2 }));
-    const meals = (meal: keyof typeof rates) => days.filter((day) => day[meal]).length;
-    em.create(AdvanceRequest, {
+    const priced = (days: { breakfast: boolean; lunch: boolean; dinner: boolean }[]) => ({
+      breakfastRate: rates.breakfast,
+      lunchRate: rates.lunch,
+      dinnerRate: rates.dinner,
+      total: (Object.keys(rates) as (keyof typeof rates)[]).reduce((sum, meal) => sum + days.filter((day) => day[meal]).length * rates[meal], 0),
+    });
+
+    const ericDays = [0, 1, 2].map((i) => ({ date: addDays(monday, 1 + i), breakfast: i > 0, lunch: true, dinner: i < 2 }));
+    em.create(ExpenseRequest, {
+      kind: 'advance',
       travel: ericTrip,
       requester: byFirstName('Eric'),
       approver: emmanuel,
       fundCode: 'CA815',
-      days,
-      breakfastRate: rates.breakfast,
-      lunchRate: rates.lunch,
-      dinnerRate: rates.dinner,
-      total: (Object.keys(rates) as (keyof typeof rates)[]).reduce((sum, meal) => sum + meals(meal) * rates[meal], 0),
+      days: ericDays,
+      ...priced(ericDays),
+    });
+
+    // A finished trip with no advance, so Patrick claims his meals back afterwards.
+    const patrickTrip = em.create(TravelRequest, {
+      ...codes,
+      traveller: byFirstName('Patrick'),
+      approver: jeanClaude,
+      destination: 'Rubavu District',
+      purpose: 'Run the youth savings group refresher training in Gisenyi Sector.',
+      departureDate: addDays(today, -9),
+      departureTime: '07:30',
+      returnDate: addDays(today, -8),
+      returnTime: '17:30',
+      fundCode: 'CA792',
+      projectId: 'CCANRW0012',
+      activityId: '2.4',
+      status: 'approved',
+      decisionComment: 'Approved.',
+      decidedAt: new Date(),
+    });
+    const patrickDays = [0, 1].map((i) => ({ date: addDays(today, -9 + i), breakfast: i > 0, lunch: true, dinner: i === 0 }));
+    em.create(ExpenseRequest, {
+      kind: 'reimbursement',
+      travel: patrickTrip,
+      requester: byFirstName('Patrick'),
+      approver: grace,
+      fundCode: 'CA792',
+      days: patrickDays,
+      ...priced(patrickDays),
     });
   }
 }

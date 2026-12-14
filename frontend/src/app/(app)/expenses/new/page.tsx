@@ -5,33 +5,38 @@ import { AccountingTable } from "@/components/accounting-table";
 import { Alert, buttonStyles, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { requireUser } from "@/lib/session";
-import type { AdvanceDraft } from "@/lib/types";
+import type { ExpenseDraft } from "@/lib/types";
 import { formatTripDates } from "../../travel/travel-ui";
-import { AdvanceForm } from "./advance-form";
+import { ExpenseForm } from "./expense-form";
 
-export const metadata: Metadata = { title: "New advance request" };
+export const metadata: Metadata = { title: "New expense request" };
 
 async function loadDraft(travelId: string | string[] | undefined) {
   if (typeof travelId !== "string" || !/^\d+$/.test(travelId)) notFound();
   try {
-    return await api<AdvanceDraft>(`/advance-requests/draft?travelId=${travelId}`);
+    return await api<ExpenseDraft>(`/expense-requests/draft?travelId=${travelId}`);
   } catch (error) {
     if (error instanceof ApiError && (error.status === 400 || error.status === 404)) notFound();
     throw error;
   }
 }
 
-export default async function NewAdvancePage({ searchParams }: PageProps<"/expenses/new">) {
+export default async function NewExpensePage({ searchParams }: PageProps<"/expenses/new">) {
   const [, query] = await Promise.all([requireUser(), searchParams]);
   const draft = await loadDraft(query.travel);
   const { travel } = draft;
+  const advance = draft.kind === "advance";
 
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Travel advance"
-        title={`Advance for ${travel.destination}`}
-        description={`Ask for money in advance for meals on your approved trip, ${formatTripDates(travel)}.`}
+        eyebrow={advance ? "Travel advance" : "Travel expense claim"}
+        title={`${advance ? "Advance" : "Reimbursement"} for ${travel.destination}`}
+        description={
+          advance
+            ? `Ask for money in advance for meals on your approved trip, ${formatTripDates(travel)}.`
+            : `Your trip, ${formatTripDates(travel)}, is over. Claim back what you spent on meals; it is reimbursed once approved.`
+        }
       />
 
       <section aria-labelledby="codes-heading" className="space-y-3">
@@ -48,16 +53,19 @@ export default async function NewAdvancePage({ searchParams }: PageProps<"/expen
         </h2>
         {draft.blocker || !draft.approver ? (
           <div className="space-y-4">
-            <Alert tone="error">{draft.blocker ?? "An advance can't be requested for this trip yet."}</Alert>
+            <Alert tone="error">{draft.blocker ?? "This request can't be sent yet."}</Alert>
             <Link href={`/travel/${travel.id}`} className={buttonStyles({ variant: "secondary" })}>
               Back to the trip
             </Link>
           </div>
         ) : (
           <>
-            <p className="text-sm text-ink-muted">Tick each meal you need an advance for, for each day of the trip.</p>
-            <AdvanceForm
+            <p className="text-sm text-ink-muted">
+              {advance ? "Tick each meal you need an advance for, for each day of the trip." : "Tick each meal you paid for, for each day of the trip."}
+            </p>
+            <ExpenseForm
               travelId={travel.id}
+              kind={draft.kind}
               dates={draft.dates}
               rates={draft.rates}
               approver={draft.approver}

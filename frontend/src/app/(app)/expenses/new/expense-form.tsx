@@ -4,29 +4,31 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, buttonStyles } from "@/components/ui";
-import { createAdvanceRequest } from "@/lib/actions";
+import { createExpenseRequest } from "@/lib/actions";
 import { formatRwf } from "@/lib/money";
-import { MEALS, type Meal, type MealRates, type StaffRef } from "@/lib/types";
+import { type ExpenseKind, MEALS, type Meal, type MealRates, type StaffRef } from "@/lib/types";
 import { countMeals, dayTotal, MealTable } from "../meal-grid";
 
 type Ticks = Record<string, Record<Meal, boolean>>;
 
 const emptyDay = (): Record<Meal, boolean> => ({ breakfast: false, lunch: false, dinner: false });
 
-export function AdvanceForm({
+export function ExpenseForm({
   travelId,
+  kind,
   dates,
   rates,
   approver,
   fundCode,
 }: {
   travelId: number;
+  kind: ExpenseKind;
   dates: string[];
   rates: MealRates;
   approver: StaffRef;
   fundCode: string;
 }) {
-  const [state, action] = useActionState(createAdvanceRequest.bind(null, travelId, dates), undefined);
+  const [state, action] = useActionState(createExpenseRequest.bind(null, travelId, dates), undefined);
   const [ticks, setTicks] = useState<Ticks>(() => Object.fromEntries(dates.map((date) => [date, emptyDay()])));
 
   const days = dates.map((date) => ticks[date]);
@@ -76,10 +78,14 @@ export function AdvanceForm({
 
       <div className="flex flex-wrap items-end justify-between gap-4 border-t-4 border-navy bg-surface p-5 sm:p-6">
         <div aria-live="polite">
-          <p className="text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">Total advance</p>
+          <p className="text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">{kind === "advance" ? "Total advance" : "Total to reimburse"}</p>
           <p className="font-headline text-4xl tabular">{formatRwf(total)}</p>
           <p className="mt-1 text-sm text-ink-muted">
-            {meals === 0 ? "Tick the meals you need an advance for." : `${meals} meal${meals === 1 ? "" : "s"} over ${dates.length} day${dates.length === 1 ? "" : "s"}`}
+            {meals === 0
+              ? kind === "advance"
+                ? "Tick the meals you need an advance for."
+                : "Tick the meals you paid for."
+              : `${meals} meal${meals === 1 ? "" : "s"} over ${dates.length} day${dates.length === 1 ? "" : "s"}`}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">

@@ -1,4 +1,5 @@
 import type { MailMessage } from './mail.service.js';
+import type { ExpenseKind } from '../entities/index.js';
 
 const escape = (value: string) => value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -60,25 +61,50 @@ export function travelDecisionEmail(to: string, travellerName: string, approved:
   return { to, subject: `Your travel request was ${verb}`, text, html };
 }
 
-export function advanceRequestEmail(to: string, managerName: string, requesterName: string, summary: string, link: string): MailMessage {
+const EXPENSE_NOUN: Record<ExpenseKind, string> = { advance: 'travel advance', reimbursement: 'travel expense claim' };
+
+export function expenseRequestEmail(
+  to: string,
+  kind: ExpenseKind,
+  managerName: string,
+  requesterName: string,
+  summary: string,
+  link: string,
+): MailMessage {
+  const noun = EXPENSE_NOUN[kind];
   const { html, text } = layout(
-    'Travel advance to approve',
-    `Hi ${managerName.split(' ')[0]}, ${requesterName} has asked for a travel advance charged to a fund code you manage: ${summary}.`,
+    `${noun[0].toUpperCase()}${noun.slice(1)} to approve`,
+    kind === 'advance'
+      ? `Hi ${managerName.split(' ')[0]}, ${requesterName} has asked for a travel advance charged to a fund code you manage: ${summary}.`
+      : `Hi ${managerName.split(' ')[0]}, ${requesterName} has claimed travel expenses, to be reimbursed from a fund code you manage: ${summary}.`,
     link,
     'Review the request',
     'You can approve or reject it from the request page.',
   );
-  return { to, subject: `${requesterName} asked for a travel advance`, text, html };
+  return { to, subject: `${requesterName} submitted a ${noun}`, text, html };
 }
 
-export function advanceDecisionEmail(to: string, requesterName: string, approved: boolean, approverName: string, summary: string, link: string): MailMessage {
+export function expenseDecisionEmail(
+  to: string,
+  kind: ExpenseKind,
+  requesterName: string,
+  approved: boolean,
+  approverName: string,
+  summary: string,
+  link: string,
+): MailMessage {
+  const noun = EXPENSE_NOUN[kind];
   const verb = approved ? 'approved' : 'rejected';
   const { html, text } = layout(
-    `Travel advance ${verb}`,
-    `Hi ${requesterName.split(' ')[0]}, ${approverName} has ${verb} your travel advance: ${summary}.`,
+    `${noun[0].toUpperCase()}${noun.slice(1)} ${verb}`,
+    `Hi ${requesterName.split(' ')[0]}, ${approverName} has ${verb} your ${noun}: ${summary}.`,
     link,
     'View the request',
-    approved ? 'Contact finance to collect the advance.' : 'The request page shows the reason, if one was given.',
+    approved
+      ? kind === 'advance'
+        ? 'Contact finance to collect the advance.'
+        : 'Finance will reimburse you.'
+      : 'The request page shows the reason, if one was given.',
   );
-  return { to, subject: `Your travel advance was ${verb}`, text, html };
+  return { to, subject: `Your ${noun} was ${verb}`, text, html };
 }

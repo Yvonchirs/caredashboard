@@ -446,10 +446,10 @@ export async function deleteFundCode(id: number): Promise<FormState> {
 }
 
 /** Meal tick boxes are named "<date>:<meal>". */
-export async function createAdvanceRequest(travelId: number, dates: string[], _state: FormState, formData: FormData): Promise<FormState> {
+export async function createExpenseRequest(travelId: number, dates: string[], _state: FormState, formData: FormData): Promise<FormState> {
   let id: number;
   try {
-    ({ id } = await api<{ id: number }>("/advance-requests", {
+    ({ id } = await api<{ id: number }>("/expense-requests", {
       method: "POST",
       body: {
         travelId,
@@ -467,27 +467,27 @@ export async function createAdvanceRequest(travelId: number, dates: string[], _s
   redirect(`/expenses/${id}?submitted=1`);
 }
 
-export async function decideAdvanceRequest(
+export async function decideExpenseRequest(
   id: number,
   decision: "approve" | "reject",
   _state: FormState,
   formData: FormData,
 ): Promise<FormState> {
   try {
-    await api(`/advance-requests/${id}/${decision}`, { method: "POST", body: { comment: text(formData, "comment") || undefined } });
+    await api(`/expense-requests/${id}/${decision}`, { method: "POST", body: { comment: text(formData, "comment") || undefined } });
   } catch (error) {
     return { error: errorMessage(error) };
   }
   revalidatePath("/expenses", "layout");
-  return { success: decision === "approve" ? "Advance approved." : "Advance rejected." };
+  return { success: decision === "approve" ? "Request approved." : "Request rejected." };
 }
 
-export async function cancelAdvanceRequest(id: number): Promise<FormState> {
+export async function cancelExpenseRequest(id: number): Promise<FormState> {
   try {
-    await api(`/advance-requests/${id}/cancel`, { method: "POST" });
+    await api(`/expense-requests/${id}/cancel`, { method: "POST" });
   } catch (error) {
     return { error: errorMessage(error) };
   }
   revalidatePath("/expenses", "layout");
-  return { success: "Advance cancelled." };
+  return { success: "Request cancelled." };
 }

@@ -24,7 +24,7 @@ export default async function ExpenseSettingsPage() {
       <PageHeader
         eyebrow="Administration"
         title="Expense settings"
-        description="Meal rates used for travel advances, and who approves advances for each fund code."
+        description="Meal rates used for travel advances and reimbursement claims, and who approves them for each fund code."
       />
 
       <section aria-labelledby="rates-heading" className="max-w-3xl space-y-4">
@@ -33,7 +33,7 @@ export default async function ExpenseSettingsPage() {
             Meal rates
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Amount paid per meal, in Rwandan francs. Advances already sent keep the rates they were sent with.
+            Amount paid per meal, in Rwandan francs. Requests already sent keep the rates they were sent with.
           </p>
         </div>
         <MealRatesForm rates={rates} />
@@ -46,7 +46,7 @@ export default async function ExpenseSettingsPage() {
               Fund code managers
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
-              An advance goes to the manager of the trip&apos;s fund code, who may be different from the traveller&apos;s line manager.
+              An advance or reimbursement claim goes to the manager of the trip&apos;s fund code, who may be different from the traveller&apos;s line manager.
             </p>
           </div>
           <NewFundCodeButton staff={staff} />
@@ -86,7 +86,7 @@ export default async function ExpenseSettingsPage() {
             </tbody>
           </table>
           {fundCodes.length === 0 && (
-            <p className="px-5 py-10 text-center text-sm text-ink-muted">No fund codes yet. Add one so advances can be approved.</p>
+            <p className="px-5 py-10 text-center text-sm text-ink-muted">No fund codes yet. Add one so expense requests can be approved.</p>
           )}
         </div>
       </section>

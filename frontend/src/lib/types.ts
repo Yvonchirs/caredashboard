@@ -203,29 +203,36 @@ export type MealRates = Record<Meal, number>;
 
 export type FundCode = { id: number; code: string; name: string | null; manager: StaffRef | null };
 
-export type AdvanceDay = { date: string } & Record<Meal, boolean>;
+export type ExpenseDay = { date: string } & Record<Meal, boolean>;
 
-export type AdvanceStatus = "pending" | "approved" | "rejected" | "cancelled";
+/** advance: paid before or during the trip; reimbursement: claimed once it is over. */
+export type ExpenseKind = "advance" | "reimbursement";
 
-export type AdvanceRequest = {
+export const EXPENSE_KIND_LABEL: Record<ExpenseKind, string> = { advance: "Advance", reimbursement: "Reimbursement" };
+
+export type ExpenseStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export type ExpenseRequest = {
   id: number;
+  kind: ExpenseKind;
   travel: TravelRequest;
   requester: StaffRef;
   approver: StaffRef;
   fundCode: string;
-  days: AdvanceDay[];
+  days: ExpenseDay[];
   rates: MealRates;
   total: number;
-  status: AdvanceStatus;
+  status: ExpenseStatus;
   decisionComment: string | null;
   decidedAt: string | null;
   createdAt: string;
 };
 
-export type AdvanceDraft = {
+export type ExpenseDraft = {
   travel: TravelRequest;
   dates: string[];
   rates: MealRates;
+  kind: ExpenseKind;
   approver: StaffRef | null;
   blocker: string | null;
 };

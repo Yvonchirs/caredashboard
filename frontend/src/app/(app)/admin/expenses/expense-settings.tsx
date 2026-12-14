@@ -71,7 +71,7 @@ export function FundCodeActions({ fundCode, staff }: { fundCode: FundCode; staff
           aria-label={`Remove ${fundCode.code}`}
           onClick={() =>
             startTransition(async () => {
-              if (confirm(`Remove fund code ${fundCode.code}? Advances already sent keep their approver.`)) {
+              if (confirm(`Remove fund code ${fundCode.code}? Requests already sent keep their approver.`)) {
                 setResult(await deleteFundCode(fundCode.id));
               }
             })
@@ -132,7 +132,7 @@ function FundCodeForm({
       <Field label="Name" htmlFor="name" optional>
         <Input id="name" name="name" maxLength={160} defaultValue={fundCode?.name ?? ""} placeholder="e.g. the award or donor" />
       </Field>
-      <Field label="Manager" htmlFor="managerId" hint="Approves travel advances charged to this fund code">
+      <Field label="Manager" htmlFor="managerId" hint="Approves advances and reimbursement claims charged to this fund code">
         <Select id="managerId" name="managerId" required defaultValue={fundCode?.manager?.id ?? ""}>
           <option value="" disabled>
             Choose a person

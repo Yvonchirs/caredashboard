@@ -7,7 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { APP_TIME_ZONE, formatLongDate, todayIso } from "@/lib/dates";
 import { formatRwf } from "@/lib/money";
 import { requireUser } from "@/lib/session";
-import { TRAVEL_CODE_FIELDS, type AdvanceRequest, type TravelRequestDetail } from "@/lib/types";
+import { EXPENSE_KIND_LABEL, TRAVEL_CODE_FIELDS, type ExpenseRequest, type TravelRequestDetail } from "@/lib/types";
 import { TravelStatusBadge } from "../travel-ui";
 import { SignOffForm } from "./sign-off-form";
 import { SignOffCard, signOffLabels } from "./sign-off-ui";
@@ -49,14 +49,17 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
   const lastArrival = arrivals.at(-1);
   const last = request.signOffs.at(-1);
   const codes = TRAVEL_CODE_FIELDS.filter(({ key }) => request[key]);
-  const advances =
+  const expenses =
     isTraveller && approved
-      ? (await api<AdvanceRequest[]>("/advance-requests/mine")).filter((advance) => advance.travel.id === request.id)
+      ? (await api<ExpenseRequest[]>("/expense-requests/mine")).filter((expense) => expense.travel.id === request.id)
       : [];
-  const openAdvance = advances.find(({ status }) => status === "pending" || status === "approved");
+  const openExpense = expenses.find(({ status }) => status === "pending" || status === "approved");
   const now = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE }).format(
     new Date(),
   );
+  const today = todayIso();
+  // Matches the API: once the return date and time have passed, meals are claimed back instead of advanced.
+  const tripOver = today > request.returnDate || (today === request.returnDate && !!request.returnTime && now >= request.returnTime);
 
   return (
     <>
@@ -135,7 +138,7 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
                   <SignOffForm
                     id={request.id}
                     places={{ arrival: arrivals.length === 0 ? request.destination : "", departure: lastArrival?.place ?? request.destination }}
-                    today={todayIso()}
+                    today={today}
                     now={now}
                     minDate={request.departureDate}
                     arrivals={arrivals.length}
@@ -174,24 +177,31 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
             {approved && <p className="text-xs text-ink-subtle">Arrivals and departures signed here are printed on the form.</p>}
             {isTraveller && approved && (
               <div className="space-y-3 border-t border-line pt-4">
-                <h3 className="font-headline text-xl">Travel advance</h3>
-                {advances.length > 0 && (
+                <h3 className="font-headline text-xl">Travel expenses</h3>
+                {expenses.length > 0 && (
                   <ul className="space-y-2">
-                    {advances.map((advance) => (
-                      <li key={advance.id}>
-                        <Link href={`/expenses/${advance.id}`} className="flex items-center justify-between gap-3 text-sm hover:underline">
-                          <span className="font-bold tabular">{formatRwf(advance.total)}</span>
-                          <TravelStatusBadge status={advance.status} />
+                    {expenses.map((expense) => (
+                      <li key={expense.id}>
+                        <Link href={`/expenses/${expense.id}`} className="flex items-center justify-between gap-3 text-sm hover:underline">
+                          <span>
+                            <span className="font-bold tabular">{formatRwf(expense.total)}</span>
+                            <span className="ml-2 text-ink-muted">{EXPENSE_KIND_LABEL[expense.kind]}</span>
+                          </span>
+                          <TravelStatusBadge status={expense.status} />
                         </Link>
                       </li>
                     ))}
                   </ul>
                 )}
-                {!openAdvance && (
+                {!openExpense && (
                   <>
-                    <p className="text-sm text-ink-muted">Ask for money in advance for meals on this trip.</p>
+                    <p className="text-sm text-ink-muted">
+                      {tripOver
+                        ? "This trip is over. Claim back what you spent on meals; it is reimbursed once approved."
+                        : "Ask for money in advance for meals on this trip."}
+                    </p>
                     <Link href={`/expenses/new?travel=${request.id}`} className={buttonStyles({ variant: "navy" })}>
-                      Request advance
+                      {tripOver ? "Claim reimbursement" : "Request advance"}
                     </Link>
                   </>
                 )}
