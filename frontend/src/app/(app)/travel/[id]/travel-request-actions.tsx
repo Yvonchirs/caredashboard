@@ -1,20 +1,11 @@
 "use client";
 
-import { Check, Printer, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, Button, Field, Textarea } from "@/components/ui";
 import { cancelTravelRequest, decideTravelRequest } from "@/lib/actions";
 import type { FormState } from "@/lib/types";
-
-export function PrintButton() {
-  return (
-    <Button variant="secondary" onClick={() => window.print()}>
-      <Printer aria-hidden />
-      Print form
-    </Button>
-  );
-}
 
 export function CancelRequestButton({ id }: { id: number }) {
   const [pending, startTransition] = useTransition();

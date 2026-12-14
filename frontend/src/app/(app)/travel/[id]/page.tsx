@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { PrintButton } from "@/components/print-button";
 import { Alert, buttonStyles, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { APP_TIME_ZONE, formatLongDate, todayIso } from "@/lib/dates";
@@ -11,7 +12,7 @@ import { EXPENSE_KIND_LABEL, TRAVEL_CODE_FIELDS, type ExpenseRequest, type Trave
 import { TravelStatusBadge } from "../travel-ui";
 import { SignOffForm } from "./sign-off-form";
 import { SignOffCard, signOffLabels } from "./sign-off-ui";
-import { CancelRequestButton, DecisionForm, PrintButton } from "./travel-request-actions";
+import { CancelRequestButton, DecisionForm } from "./travel-request-actions";
 import { PrintableForm } from "./printable-form";
 
 export const metadata: Metadata = { title: "Travel request" };
