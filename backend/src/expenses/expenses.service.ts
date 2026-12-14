@@ -22,6 +22,7 @@ import {
 } from '../entities/index.js';
 import { expenseCheckEmail, expenseDecisionEmail, expenseRequestEmail, expenseReturnedEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
+import { FinancePackService } from './finance-pack.service.js';
 import {
   type CreateExpenseRequestDto,
   type ExpenseDayDto,
@@ -52,6 +53,7 @@ export class ExpensesService {
     private readonly em: EntityManager,
     private readonly mail: MailService,
     private readonly config: ConfigService,
+    private readonly financePacks: FinancePackService,
   ) {}
 
   // Meal rates
@@ -125,6 +127,15 @@ export class ExpensesService {
 
   async findOne(user: User, id: number) {
     return serializeExpenseRequest(await this.load(user, id));
+  }
+
+  async financePack(user: User, id: number) {
+    const request = await this.load(user, id);
+    if (request.status !== 'approved' || !request.checkedBy) {
+      throw new BadRequestException('The finance pack is available once the request has been checked against the policy and approved');
+    }
+    const signOffs = await this.em.find(TravelSignOff, { request: request.travel }, { orderBy: { date: 'asc', time: 'asc', id: 'asc' } });
+    return this.financePacks.generate(request, signOffs);
   }
 
   /** What the new-request form needs for a trip, and why it can't be submitted, if so. */

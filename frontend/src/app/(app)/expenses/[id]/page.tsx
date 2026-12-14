@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,6 +50,12 @@ export default async function ExpenseRequestPage({ params, searchParams }: PageP
           description={`${request.kind === "advance" ? "Advance for meals on" : "Meals to reimburse for"} ${request.requester.name}'s trip to ${travel.destination}, ${formatTripDates(travel)}.`}
           actions={
             <div className="flex flex-wrap items-start gap-2">
+              {status === "approved" && request.checkedBy && (
+                <a href={`/expenses/${request.id}/finance-pack`} download className={buttonStyles()}>
+                  <Download aria-hidden />
+                  Download for finance
+                </a>
+              )}
               <PrintButton />
               {canCancel && <CancelExpenseButton id={request.id} />}
             </div>

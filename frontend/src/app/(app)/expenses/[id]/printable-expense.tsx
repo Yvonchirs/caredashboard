@@ -122,15 +122,6 @@ export function PrintableExpense({ request }: { request: ExpenseRequest }) {
           </Line>
         )}
       </div>
-
-      <div className="mt-6 space-y-3 border-t border-black pt-4 break-inside-avoid">
-        <Line>
-          Paid by (Finance): <Blank className="min-w-56" /> Date: <Blank className="min-w-24" />
-        </Line>
-        <Line>
-          Received by ({request.requester.name}): <Blank className="min-w-56" /> Date: <Blank className="min-w-24" />
-        </Line>
-      </div>
     </PrintSheet>
   );
 }

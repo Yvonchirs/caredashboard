@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -9,9 +9,11 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
@@ -147,6 +149,23 @@ export class ExpenseRequestsController {
   @ApiForbiddenResponse({ description: 'Admin role required' })
   all(@Query() { q }: SearchQueryDto) {
     return this.expenses.all(q);
+  }
+
+  @Get(':id/finance-pack')
+  @ApiOperation({
+    summary: 'Download the finance pack: the travel authorization and the expense form in one PDF',
+    description: 'Only once the request has been checked against the policy and approved. Same people as viewing the request.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ description: 'PDF file', schema: { type: 'string', format: 'binary' } })
+  @ApiBadRequestResponse({ description: 'Not checked and approved yet' })
+  @ApiForbiddenResponse()
+  @ApiNotFoundResponse()
+  async financePack(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Res() res: Response) {
+    const doc = await this.expenses.financePack(user, id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="expense-${id}-finance-pack.pdf"`);
+    doc.pipe(res);
   }
 
   @Get(':id')
