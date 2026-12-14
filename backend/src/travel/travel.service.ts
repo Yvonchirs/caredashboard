@@ -1,6 +1,7 @@
 import { EntityManager, type FilterQuery } from '@mikro-orm/sqlite';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { searchConditions } from '../common/search.js';
 import { serializeTravelRequest, serializeTravelSignOff } from '../common/serializers.js';
 import { TravelRequest, TravelSignOff, User } from '../entities/index.js';
 import { travelDecisionEmail, travelRequestEmail, travelReturnedEmail } from '../mail/mail-templates.js';
@@ -26,8 +27,8 @@ export class TravelService {
     return { name: await this.geocoding.placeName(latitude, longitude) };
   }
 
-  async mine(user: User) {
-    return this.list({ traveller: user });
+  async mine(user: User, filters: TravelFilterQueryDto = {}) {
+    return this.list({ traveller: user }, filters);
   }
 
   async toApprove(user: User, filters: TravelFilterQueryDto = {}) {
@@ -153,6 +154,8 @@ export class TravelService {
     if (filters.travellerId) where.traveller = filters.travellerId;
     const destination = filters.destination?.trim();
     if (destination) where.destination = { $like: `%${destination}%` };
+    const search = searchConditions(filters.q, ['destination', 'purpose', 'traveller.name', 'approver.name']);
+    if (search) where.$or = search;
     if (filters.createdOn) {
       // Kigali is UTC+2 all year.
       const start = new Date(`${filters.createdOn}T00:00:00+02:00`);

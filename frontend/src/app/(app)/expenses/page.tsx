@@ -8,6 +8,7 @@ import { formatRwf } from "@/lib/money";
 import { requireUser } from "@/lib/session";
 import { EXPENSE_KIND_LABEL, type ExpenseRequest } from "@/lib/types";
 import { formatTimestamp, formatTripDates } from "../travel/travel-ui";
+import { ExpenseSearch, readSearch } from "./expense-search";
 import { ExpenseStatusBadge } from "./expense-ui";
 
 export const metadata: Metadata = { title: "Expenses" };
@@ -35,7 +36,11 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const visible = tabs.filter((tab) => tab.show);
   const params = await searchParams;
   const tab = visible.find((t) => t.id === params.tab)?.id ?? (toCheck > 0 ? "checks" : waiting > 0 ? "approvals" : "mine");
-  const requests = { mine, checks, approvals, all }[tab];
+  const unfiltered = { mine, checks, approvals, all }[tab];
+  const q = readSearch(params.q);
+  const requests = q
+    ? await api<ExpenseRequest[]>(`/expense-requests${tab === "all" ? "" : `/${tab}`}?${new URLSearchParams({ q })}`)
+    : unfiltered;
 
   return (
     <div className="space-y-8">
@@ -64,9 +69,18 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         </nav>
       )}
 
+      {unfiltered.length > 0 && <ExpenseSearch tab={tab} q={q} />}
+      {q && (
+        <p className="-mt-4 text-sm text-ink-muted" aria-live="polite">
+          Showing {requests.length} of {unfiltered.length} requests.
+        </p>
+      )}
+
       {requests.length === 0 ? (
         <p className="rounded-md border border-line bg-surface px-5 py-10 text-center text-sm text-ink-subtle">
-          {tab === "mine" ? (
+          {q ? (
+            "No requests match your search."
+          ) : tab === "mine" ? (
             <>
               You haven&apos;t sent an expense request yet. Open an approved trip on the{" "}
               <Link href="/travel" className="font-bold text-ink underline">
@@ -84,12 +98,24 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
           <table className="w-full min-w-[52rem] text-left text-sm">
             <thead className="border-b border-line bg-ink-50 text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">
               <tr>
-                <th scope="col" className="w-36 px-5 py-3">Created</th>
-                <th scope="col" className="w-48 px-5 py-3">Status</th>
-                <th scope="col" className="w-36 px-5 py-3">Type</th>
-                <th scope="col" className="px-5 py-3">Trip</th>
-                <th scope="col" className="w-36 px-5 py-3 text-right">Amount</th>
-                <th scope="col" className="w-10"><span className="sr-only">Open</span></th>
+                <th scope="col" className="w-36 px-5 py-3">
+                  Created
+                </th>
+                <th scope="col" className="w-48 px-5 py-3">
+                  Status
+                </th>
+                <th scope="col" className="w-36 px-5 py-3">
+                  Type
+                </th>
+                <th scope="col" className="px-5 py-3">
+                  Trip
+                </th>
+                <th scope="col" className="w-36 px-5 py-3 text-right">
+                  Amount
+                </th>
+                <th scope="col" className="w-10">
+                  <span className="sr-only">Open</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">

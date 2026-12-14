@@ -37,14 +37,14 @@ export class TravelController {
   constructor(private readonly travel: TravelService) {}
 
   @Get('mine')
-  @ApiOperation({ summary: "The signed-in user's own travel requests, pending first" })
+  @ApiOperation({ summary: "The signed-in user's own travel requests, newest first, optionally searched or filtered" })
   @ApiOkResponse({ type: [TravelRequestDto] })
-  mine(@CurrentUser() user: User) {
-    return this.travel.mine(user);
+  mine(@CurrentUser() user: User, @Query() filters: TravelFilterQueryDto) {
+    return this.travel.mine(user, filters);
   }
 
   @Get('approvals')
-  @ApiOperation({ summary: 'Travel requests the signed-in user approves as line manager, newest first, optionally filtered' })
+  @ApiOperation({ summary: 'Travel requests the signed-in user approves as line manager, newest first, optionally searched or filtered' })
   @ApiOkResponse({ type: [TravelRequestDto] })
   approvals(@CurrentUser() user: User, @Query() filters: TravelFilterQueryDto) {
     return this.travel.toApprove(user, filters);
@@ -52,7 +52,7 @@ export class TravelController {
 
   @Get()
   @Roles(['admin'])
-  @ApiOperation({ summary: 'Every travel request, newest first, optionally filtered (admins only)' })
+  @ApiOperation({ summary: 'Every travel request, newest first, optionally searched or filtered (admins only)' })
   @ApiOkResponse({ type: [TravelRequestDto] })
   @ApiForbiddenResponse({ description: 'Admin role required' })
   all(@Query() filters: TravelFilterQueryDto) {

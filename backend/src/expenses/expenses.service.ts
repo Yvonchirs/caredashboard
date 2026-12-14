@@ -3,6 +3,7 @@ import { EntityManager } from '@mikro-orm/sqlite';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { addDays, daysBetween, nowInAppTz } from '../common/date.util.js';
+import { searchConditions } from '../common/search.js';
 import { serializeExpenseRequest, serializeFundCode, serializeStaffRef, serializeTravelRequest } from '../common/serializers.js';
 import {
   ExpenseRequest,
@@ -31,6 +32,8 @@ import {
 } from './expenses.dto.js';
 
 type Rates = Record<Meal, number>;
+
+const SEARCHED = ['fundCode', 'travel.destination', 'travel.purpose', 'requester.name', 'approver.name'];
 
 const POPULATE = ['travel', 'travel.traveller', 'travel.approver', 'requester', 'approver', 'checkedBy'] as const;
 /** Statuses that block another request on the same trip, so nobody is paid twice. */
@@ -103,21 +106,21 @@ export class ExpensesService {
   // Flow: requester → any expense controller checks it against the policy → fund code manager approves.
   // A controller (while checking) or the manager (while pending) can send it back for the requester to edit.
 
-  async mine(user: User) {
-    return this.list({ requester: user });
+  async mine(user: User, q?: string) {
+    return this.list({ requester: user }, q);
   }
 
-  async toApprove(user: User) {
-    return this.list({ approver: user });
+  async toApprove(user: User, q?: string) {
+    return this.list({ approver: user }, q);
   }
 
-  async toCheck(user: User) {
+  async toCheck(user: User, q?: string) {
     if (!user.isExpenseController) throw new ForbiddenException('Only expense controllers can check requests');
-    return this.list({ requester: { $ne: user.id }, $or: [{ status: 'checking' }, { checkedBy: user }] });
+    return this.list({ requester: { $ne: user.id }, $or: [{ status: 'checking' }, { checkedBy: user }] }, q);
   }
 
-  async all() {
-    return this.list({});
+  async all(q?: string) {
+    return this.list({}, q);
   }
 
   async findOne(user: User, id: number) {
@@ -259,7 +262,9 @@ export class ExpensesService {
     return serializeExpenseRequest(request);
   }
 
-  private async list(where: FilterQuery<ExpenseRequest>) {
+  private async list(scope: FilterQuery<ExpenseRequest>, q?: string) {
+    const search = searchConditions(q, SEARCHED);
+    const where = search ? { $and: [scope, { $or: search as FilterQuery<ExpenseRequest>[] }] } : scope;
     const requests = await this.em.find(ExpenseRequest, where, { populate: POPULATE, orderBy: { createdAt: 'desc', id: 'desc' } });
     return requests.map(serializeExpenseRequest);
   }

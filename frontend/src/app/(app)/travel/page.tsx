@@ -33,14 +33,14 @@ export default async function TravelPage({ searchParams }: PageProps<"/travel">)
   const tab = visible.find((t) => t.id === params.tab)?.id ?? (waiting > 0 ? "approvals" : "mine");
   const unfiltered = { mine, approvals, all }[tab];
 
-  const filterable = tab !== "mine";
   const filters = readFilters(params);
-  const filtering = filterable && hasFilters(filters);
+  if (tab === "mine") filters.travellerId = undefined;
+  const filtering = hasFilters(filters);
   const requests = filtering
-    ? await api<TravelRequest[]>(`/travel-requests${tab === "approvals" ? "/approvals" : ""}${filterQuery(filters)}`)
+    ? await api<TravelRequest[]>(`/travel-requests${tab === "all" ? "" : `/${tab}`}${filterQuery(filters)}`)
     : unfiltered;
-  const travellers = [...new Map(unfiltered.map(({ traveller }) => [traveller.id, traveller])).values()].sort(
-    (a: StaffRef, b: StaffRef) => a.name.localeCompare(b.name),
+  const travellers = [...new Map(unfiltered.map(({ traveller }) => [traveller.id, traveller])).values()].sort((a: StaffRef, b: StaffRef) =>
+    a.name.localeCompare(b.name),
   );
 
   return (
@@ -74,15 +74,13 @@ export default async function TravelPage({ searchParams }: PageProps<"/travel">)
               )}
             >
               {t.label}
-              {!!t.count && (
-                <span className="rounded-full bg-brand px-1.5 text-xs leading-5 text-ink tabular">{t.count}</span>
-              )}
+              {!!t.count && <span className="rounded-full bg-brand px-1.5 text-xs leading-5 text-ink tabular">{t.count}</span>}
             </Link>
           ))}
         </nav>
       )}
 
-      {filterable && unfiltered.length > 0 && <TravelFilterBar tab={tab} filters={filters} travellers={travellers} />}
+      {unfiltered.length > 0 && <TravelFilterBar tab={tab} filters={filters} travellers={tab === "mine" ? undefined : travellers} />}
       {filtering && (
         <p className="-mt-4 text-sm text-ink-muted" aria-live="polite">
           Showing {requests.length} of {unfiltered.length} requests.
@@ -92,7 +90,7 @@ export default async function TravelPage({ searchParams }: PageProps<"/travel">)
       {requests.length === 0 ? (
         <p className="rounded-md border border-line bg-surface px-5 py-10 text-center text-sm text-ink-subtle">
           {filtering
-            ? "No requests match these filters."
+            ? "No requests match your search."
             : tab === "mine"
               ? "You haven't requested any travel yet."
               : "No travel requests here yet."}
@@ -128,11 +126,7 @@ export default async function TravelPage({ searchParams }: PageProps<"/travel">)
                     </td>
                     <td className="px-5 py-4">
                       <TravelStatusBadge status={request.status} />
-                      {decided && (
-                        <p className="mt-1.5 text-xs text-ink-muted tabular">
-                          on {decided.day}
-                        </p>
-                      )}
+                      {decided && <p className="mt-1.5 text-xs text-ink-muted tabular">on {decided.day}</p>}
                     </td>
                     <td className="max-w-0 px-5 py-4">
                       <Link

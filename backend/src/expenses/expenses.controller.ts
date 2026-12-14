@@ -15,6 +15,7 @@ import {
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../common/current-user.decorator.js';
 import { Roles } from '../common/roles.decorator.js';
+import { SearchQueryDto } from '../common/search.js';
 import type { User } from '../entities/index.js';
 import {
   ExpenseDecisionDto,
@@ -109,25 +110,25 @@ export class ExpenseRequestsController {
   constructor(private readonly expenses: ExpensesService) {}
 
   @Get('mine')
-  @ApiOperation({ summary: "The signed-in user's expense requests, newest first" })
+  @ApiOperation({ summary: "The signed-in user's expense requests, newest first, optionally searched" })
   @ApiOkResponse({ type: [ExpenseRequestDto] })
-  mine(@CurrentUser() user: User) {
-    return this.expenses.mine(user);
+  mine(@CurrentUser() user: User, @Query() { q }: SearchQueryDto) {
+    return this.expenses.mine(user, q);
   }
 
   @Get('approvals')
-  @ApiOperation({ summary: 'Expense requests on fund codes the signed-in user manages, newest first' })
+  @ApiOperation({ summary: 'Expense requests on fund codes the signed-in user manages, newest first, optionally searched' })
   @ApiOkResponse({ type: [ExpenseRequestDto] })
-  approvals(@CurrentUser() user: User) {
-    return this.expenses.toApprove(user);
+  approvals(@CurrentUser() user: User, @Query() { q }: SearchQueryDto) {
+    return this.expenses.toApprove(user, q);
   }
 
   @Get('checks')
-  @ApiOperation({ summary: 'Requests waiting for a controller, and those the signed-in controller has checked, newest first' })
+  @ApiOperation({ summary: 'Requests waiting for a controller, and those the signed-in controller has checked, newest first, optionally searched' })
   @ApiOkResponse({ type: [ExpenseRequestDto] })
   @ApiForbiddenResponse({ description: 'Not an expense controller' })
-  checks(@CurrentUser() user: User) {
-    return this.expenses.toCheck(user);
+  checks(@CurrentUser() user: User, @Query() { q }: SearchQueryDto) {
+    return this.expenses.toCheck(user, q);
   }
 
   @Get('draft')
@@ -141,11 +142,11 @@ export class ExpenseRequestsController {
 
   @Get()
   @Roles(['admin'])
-  @ApiOperation({ summary: 'Every expense request, newest first (admins only)' })
+  @ApiOperation({ summary: 'Every expense request, newest first, optionally searched (admins only)' })
   @ApiOkResponse({ type: [ExpenseRequestDto] })
   @ApiForbiddenResponse({ description: 'Admin role required' })
-  all() {
-    return this.expenses.all();
+  all(@Query() { q }: SearchQueryDto) {
+    return this.expenses.all(q);
   }
 
   @Get(':id')
