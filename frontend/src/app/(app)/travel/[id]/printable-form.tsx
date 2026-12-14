@@ -61,7 +61,7 @@ export function PrintableForm({ request }: { request: TravelRequestDetail }) {
           className="h-12 w-auto justify-self-start"
         />
         <div>
-          <p className="text-[10pt] font-bold tracking-wide">CARE INTERNATIONAL AU RWANDA</p>
+          <p className="text-[10pt] font-bold tracking-wide">CARE INTERNATIONAL IN RWANDA</p>
           <h1 className="mt-2 text-[16pt] font-bold underline">TRAVEL AUTHORIZATION FORM</h1>
           <p className="mt-1 text-[9pt]">Request #{request.id}</p>
         </div>
@@ -172,7 +172,7 @@ export function PrintableForm({ request }: { request: TravelRequestDetail }) {
       </div>
 
       <footer className="mt-10 border-t border-black pt-2 text-center text-[8pt]">
-        <p className="font-bold">CARE INTERNATIONAL AU RWANDA</p>
+        <p className="font-bold">CARE INTERNATIONAL IN RWANDA</p>
         <p>B.P. 550, KIGALI • RWANDA • KACYIRU • Tél. : + (250) 0788304454 / 0788306241 • E-mail : care.rw@co.care.org</p>
         <p className="mt-1">Appendix 14</p>
       </footer>
