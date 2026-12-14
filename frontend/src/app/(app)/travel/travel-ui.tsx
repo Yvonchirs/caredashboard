@@ -2,8 +2,9 @@ import { Badge } from "@/components/ui";
 import { APP_TIME_ZONE, formatShortDate } from "@/lib/dates";
 import type { TravelRequest, TravelStatus } from "@/lib/types";
 
-const STATUS: Record<TravelStatus, { label: string; tone: "brand" | "success" | "danger" | "neutral" }> = {
+const STATUS: Record<TravelStatus, { label: string; tone: "brand" | "success" | "danger" | "neutral" | "ink" }> = {
   pending: { label: "Awaiting approval", tone: "brand" },
+  returned: { label: "Sent back", tone: "ink" },
   approved: { label: "Approved", tone: "success" },
   rejected: { label: "Rejected", tone: "danger" },
   cancelled: { label: "Cancelled", tone: "neutral" },

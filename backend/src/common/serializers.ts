@@ -91,6 +91,8 @@ export function serializeTravelRequest(request: TravelRequest) {
     category: request.category ?? null,
     comments: request.comments ?? null,
     status: request.status,
+    returnComment: request.returnComment ?? null,
+    returnedAt: request.returnedAt ?? null,
     decisionComment: request.decisionComment ?? null,
     decidedAt: request.decidedAt ?? null,
     createdAt: request.createdAt,

@@ -47,7 +47,10 @@ export class TravelRequestDto {
   @ApiProperty({ type: String, nullable: true }) sourceType: string | null;
   @ApiProperty({ type: String, nullable: true }) category: string | null;
   @ApiProperty({ type: String, nullable: true }) comments: string | null;
-  @ApiProperty({ enum: TRAVEL_STATUSES }) status: TravelStatus;
+  @ApiProperty({ enum: TRAVEL_STATUSES, description: 'returned: sent back to the traveller to edit and resubmit' }) status: TravelStatus;
+  @ApiProperty({ type: String, nullable: true, description: 'What the manager asked to change the last time they sent it back' })
+  returnComment: string | null;
+  @ApiProperty({ type: Date, nullable: true }) returnedAt: Date | null;
   @ApiProperty({ type: String, nullable: true, description: "Manager's note when approving or rejecting" }) decisionComment: string | null;
   @ApiProperty({ type: Date, nullable: true }) decidedAt: Date | null;
   @ApiProperty() createdAt: Date;
@@ -110,6 +113,14 @@ export class TravelDecisionDto {
   @IsString()
   @MaxLength(1000)
   comment?: string;
+}
+
+export class TravelReturnDto {
+  @ApiProperty({ example: 'Please add the project ID and activity ID.', description: 'What the traveller should change' })
+  @IsString({ message: 'Add a comment saying what to change' })
+  @MinLength(1, { message: 'Add a comment saying what to change' })
+  @MaxLength(1000)
+  comment: string;
 }
 
 export class CreateTravelSignOffDto {

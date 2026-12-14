@@ -72,7 +72,7 @@ export function PrintableForm({ request }: { request: TravelRequestDetail }) {
             </strong>
           ) : (
             <>
-              <Blank className="min-w-72" /> <em className="text-[9pt]">({request.status}: not yet authorized)</em>
+              <Blank className="min-w-72" /> <em className="text-[9pt]">({request.status === "returned" ? "sent back for changes" : request.status}: not yet authorized)</em>
             </>
           )}
         </Line>

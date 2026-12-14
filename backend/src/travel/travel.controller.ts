@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -23,6 +23,7 @@ import {
   PlaceQueryDto,
   TravelRequestDetailDto,
   TravelRequestDto,
+  TravelReturnDto,
   TravelSignOffDto,
 } from './travel.dto.js';
 import { TravelService } from './travel.service.js';
@@ -85,6 +86,25 @@ export class TravelController {
     return this.travel.create(user, dto);
   }
 
+  @Patch(':id')
+  @ApiOperation({ summary: 'Edit a request that was sent back and resubmit it to your line manager (its traveller only)' })
+  @ApiOkResponse({ type: TravelRequestDto })
+  @ApiForbiddenResponse({ description: 'Not the traveller' })
+  @ApiBadRequestResponse({ description: 'Not sent back, invalid dates, or no line manager is set' })
+  resubmit(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: CreateTravelRequestDto) {
+    return this.travel.resubmit(user, id, dto);
+  }
+
+  @Post(':id/send-back')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send a pending request back to the traveller to edit, with a comment (its approver only)' })
+  @ApiOkResponse({ type: TravelRequestDto })
+  @ApiForbiddenResponse({ description: 'Not the approver' })
+  @ApiBadRequestResponse({ description: 'Request is no longer pending, or no comment given' })
+  sendBack(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: TravelReturnDto) {
+    return this.travel.sendBack(user, id, dto.comment);
+  }
+
   @Post(':id/approve')
   @HttpCode(200)
   @ApiOperation({ summary: 'Approve a pending request (its approver only)' })
@@ -107,7 +127,7 @@ export class TravelController {
 
   @Post(':id/cancel')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Withdraw a pending request (its traveller only)' })
+  @ApiOperation({ summary: 'Withdraw a pending or sent-back request (its traveller only)' })
   @ApiOkResponse({ type: TravelRequestDto })
   @ApiForbiddenResponse({ description: 'Not the traveller' })
   @ApiBadRequestResponse({ description: 'Request is no longer pending' })

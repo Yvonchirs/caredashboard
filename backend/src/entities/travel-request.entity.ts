@@ -1,7 +1,8 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import { User } from './user.entity.js';
 
-export const TRAVEL_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const;
+/** returned: sent back by the manager for the traveller to edit and resubmit. */
+export const TRAVEL_STATUSES = ['pending', 'returned', 'approved', 'rejected', 'cancelled'] as const;
 export type TravelStatus = (typeof TRAVEL_STATUSES)[number];
 
 /** A travel authorization request (Appendix 14 form): the traveller asks, their line manager approves or rejects. */
@@ -30,6 +31,9 @@ export const TravelRequestSchema = defineEntity({
     category: p.string().nullable(),
     comments: p.text().nullable(),
     status: p.enum(TRAVEL_STATUSES).default('pending').index(),
+    /** What the manager asked to change the last time they sent it back. */
+    returnComment: p.text().nullable(),
+    returnedAt: p.datetime().nullable(),
     decisionComment: p.text().nullable(),
     decidedAt: p.datetime().nullable(),
     createdAt: p.datetime().onCreate(() => new Date()),

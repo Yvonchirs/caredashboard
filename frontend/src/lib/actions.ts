@@ -311,22 +311,21 @@ export async function setWorkStatus(formData: FormData) {
   revalidatePath("/");
 }
 
+const travelBody = (formData: FormData) => ({
+  destination: text(formData, "destination"),
+  purpose: text(formData, "purpose"),
+  departureDate: text(formData, "departureDate"),
+  departureTime: text(formData, "departureTime"),
+  returnDate: text(formData, "returnDate"),
+  returnTime: text(formData, "returnTime"),
+  ...Object.fromEntries(TRAVEL_CODE_FIELDS.map(({ key }) => [key, text(formData, key) || undefined])),
+  comments: text(formData, "comments") || undefined,
+});
+
 export async function createTravelRequest(_state: FormState, formData: FormData): Promise<FormState> {
   let id: number;
   try {
-    ({ id } = await api<{ id: number }>("/travel-requests", {
-      method: "POST",
-      body: {
-        destination: text(formData, "destination"),
-        purpose: text(formData, "purpose"),
-        departureDate: text(formData, "departureDate"),
-        departureTime: text(formData, "departureTime"),
-        returnDate: text(formData, "returnDate"),
-        returnTime: text(formData, "returnTime"),
-        ...Object.fromEntries(TRAVEL_CODE_FIELDS.map(({ key }) => [key, text(formData, key) || undefined])),
-        comments: text(formData, "comments") || undefined,
-      },
-    }));
+    ({ id } = await api<{ id: number }>("/travel-requests", { method: "POST", body: travelBody(formData) }));
   } catch (error) {
     return { error: errorMessage(error) };
   }
@@ -334,19 +333,34 @@ export async function createTravelRequest(_state: FormState, formData: FormData)
   redirect(`/travel/${id}?submitted=1`);
 }
 
-export async function decideTravelRequest(
-  id: number,
-  decision: "approve" | "reject",
-  _state: FormState,
-  formData: FormData,
-): Promise<FormState> {
+/** Edits a request the manager sent back and resubmits it. */
+export async function updateTravelRequest(id: number, _state: FormState, formData: FormData): Promise<FormState> {
   try {
-    await api(`/travel-requests/${id}/${decision}`, { method: "POST", body: { comment: text(formData, "comment") || undefined } });
+    await api(`/travel-requests/${id}`, { method: "PATCH", body: travelBody(formData) });
   } catch (error) {
     return { error: errorMessage(error) };
   }
   revalidatePath("/travel", "layout");
-  return { success: decision === "approve" ? "Request approved." : "Request rejected." };
+  redirect(`/travel/${id}?submitted=1`);
+}
+
+const TRAVEL_DONE = { approve: "Request approved.", reject: "Request rejected.", "send-back": "Sent back to the traveller." };
+
+export async function decideTravelRequest(
+  id: number,
+  decision: keyof typeof TRAVEL_DONE,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const comment = text(formData, "comment");
+  if (decision === "send-back" && !comment) return { error: "Add a comment saying what to change." };
+  try {
+    await api(`/travel-requests/${id}/${decision}`, { method: "POST", body: { comment: comment || undefined } });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/travel", "layout");
+  return { success: TRAVEL_DONE[decision] };
 }
 
 export async function cancelTravelRequest(id: number): Promise<FormState> {

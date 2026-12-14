@@ -45,6 +45,7 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
   const isTraveller = request.traveller.id === user.id;
   const isApprover = request.approver.id === user.id;
   const pending = request.status === "pending";
+  const returned = request.status === "returned";
   const approved = request.status === "approved";
   const labels = signOffLabels(request.signOffs);
   const arrivals = request.signOffs.filter(({ kind }) => kind === "arrival");
@@ -72,13 +73,27 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
           actions={
             <>
               <PrintButton />
-              {isTraveller && pending && <CancelRequestButton id={request.id} />}
+              {isTraveller && (pending || returned) && <CancelRequestButton id={request.id} />}
             </>
           }
         />
 
         {query.submitted && pending && (
           <Alert tone="success">Request submitted. {request.approver.name} has been asked to approve it.</Alert>
+        )}
+
+        {returned && (
+          <div className="flex flex-wrap items-start justify-between gap-4 border-l-4 border-navy bg-surface p-5">
+            <div className="space-y-1 text-sm">
+              <p className="font-bold">Sent back for changes by {request.approver.name}</p>
+              <p className="whitespace-pre-line">{request.returnComment}</p>
+            </div>
+            {isTraveller && (
+              <Link href={`/travel/${request.id}/edit`} className={buttonStyles({ variant: "navy" })}>
+                Edit and resubmit
+              </Link>
+            )}
+          </div>
         )}
 
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -159,7 +174,7 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
               <TravelStatusBadge status={request.status} />
             </div>
             <p className="text-sm text-ink-muted">
-              {pending ? "Waiting for " : request.status === "cancelled" ? "Was waiting for " : "Decided by "}
+              {pending ? "Waiting for " : returned ? "Sent back by " : request.status === "cancelled" ? "Was waiting for " : "Decided by "}
               <span className="font-bold text-ink">{request.approver.name}</span>
               {request.approver.jobTitle && `, ${request.approver.jobTitle}`}
               {request.decidedAt && (
@@ -172,6 +187,11 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
               )}
               .
             </p>
+            {pending && request.returnComment && (
+              <p className="text-sm text-ink-muted">
+                Resubmitted after being sent back: <span className="italic">&ldquo;{request.returnComment}&rdquo;</span>
+              </p>
+            )}
             {request.decisionComment && (
               <blockquote className="border-l-4 border-line-strong pl-3 text-sm whitespace-pre-line">{request.decisionComment}</blockquote>
             )}

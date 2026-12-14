@@ -38,10 +38,17 @@ export function resetEmail(name: string, to: string, link: string, hours: number
   return { to, subject: 'Reset your Activity Board password', text, html };
 }
 
-export function travelRequestEmail(to: string, managerName: string, travellerName: string, summary: string, link: string): MailMessage {
+export function travelRequestEmail(
+  to: string,
+  managerName: string,
+  travellerName: string,
+  summary: string,
+  link: string,
+  resubmitted = false,
+): MailMessage {
   const { html, text } = layout(
     'Travel request to approve',
-    `Hi ${managerName.split(' ')[0]}, ${travellerName} has asked for travel authorization: ${summary}. Please review it and approve or reject it.`,
+    `Hi ${managerName.split(' ')[0]}, ${travellerName} has ${resubmitted ? 'edited and resubmitted their request for' : 'asked for'} travel authorization: ${summary}. Please review it and approve or reject it.`,
     link,
     'Review the request',
     'You get this email because you are their line manager on the Activity Board.',
@@ -59,6 +66,17 @@ export function travelDecisionEmail(to: string, travellerName: string, approved:
     approved ? 'You can print the signed-off form from the request page.' : 'The request page shows the reason, if one was given.',
   );
   return { to, subject: `Your travel request was ${verb}`, text, html };
+}
+
+export function travelReturnedEmail(to: string, travellerName: string, approverName: string, comment: string, summary: string, link: string): MailMessage {
+  const { html, text } = layout(
+    'Travel request sent back',
+    `Hi ${travellerName.split(' ')[0]}, ${approverName} has sent your travel request back for changes: ${summary}. Their comment: “${comment}”`,
+    link,
+    'Edit the request',
+    'Edit the request and resubmit it, or cancel it.',
+  );
+  return { to, subject: 'Your travel request was sent back for changes', text, html };
 }
 
 const EXPENSE_NOUN: Record<ExpenseKind, string> = { advance: 'travel advance', reimbursement: 'travel expense claim' };

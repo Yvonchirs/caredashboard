@@ -4,23 +4,28 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, buttonStyles, Field, Input, Textarea } from "@/components/ui";
-import { createTravelRequest } from "@/lib/actions";
-import { TRAVEL_CODE_FIELDS, type StaffRef, type TravelCodeField } from "@/lib/types";
+import { createTravelRequest, updateTravelRequest } from "@/lib/actions";
+import { TRAVEL_CODE_FIELDS, type StaffRef, type TravelCodeField, type TravelRequest } from "@/lib/types";
 
 /** Codes that are the same on almost every form; the rest depend on the project. */
 const DEFAULT_CODES: Partial<Record<TravelCodeField, string>> = { businessUnit: "RWA01", account: "542200", deptId: "RW 0001" };
 
-const PLACEHOLDERS: Partial<Record<TravelCodeField, string>> = { fundCode: "e.g. CA792", projectId: "e.g. CCANRW0012", activityId: "e.g. 3.8" };
+const PLACEHOLDERS: Partial<Record<TravelCodeField, string>> = {
+  fundCode: "e.g. CA792",
+  projectId: "e.g. CCANRW0012",
+  activityId: "e.g. 3.8",
+};
 
-export function TravelRequestForm({ manager, today }: { manager: StaffRef | null; today: string }) {
-  const [state, action] = useActionState(createTravelRequest, undefined);
-  const [departure, setDeparture] = useState(today);
+/** New request, or `request` when editing one that was sent back. */
+export function TravelRequestForm({ manager, today, request }: { manager: StaffRef | null; today: string; request?: TravelRequest }) {
+  const [state, action] = useActionState(request ? updateTravelRequest.bind(null, request.id) : createTravelRequest, undefined);
+  const [departure, setDeparture] = useState(request?.departureDate ?? today);
 
   if (!manager) {
     return (
       <Alert tone="error">
-        You don&apos;t have a line manager set yet, so there&apos;s nobody to approve a request. Ask an administrator to set your
-        manager on the Users page.
+        You don&apos;t have a line manager set yet, so there&apos;s nobody to approve a request. Ask an administrator to set your manager on
+        the Users page.
       </Alert>
     );
   }
@@ -36,10 +41,26 @@ export function TravelRequestForm({ manager, today }: { manager: StaffRef | null
           The trip
         </h2>
         <Field label="Destination" htmlFor="destination">
-          <Input id="destination" name="destination" required minLength={2} maxLength={160} placeholder="e.g. Nyamagabe District" />
+          <Input
+            id="destination"
+            name="destination"
+            required
+            minLength={2}
+            maxLength={160}
+            placeholder="e.g. Nyamagabe District"
+            defaultValue={request?.destination}
+          />
         </Field>
         <Field label="Purpose of the trip" htmlFor="purpose">
-          <Textarea id="purpose" name="purpose" required minLength={3} maxLength={1000} placeholder="What the trip is for" />
+          <Textarea
+            id="purpose"
+            name="purpose"
+            required
+            minLength={3}
+            maxLength={1000}
+            placeholder="What the trip is for"
+            defaultValue={request?.purpose}
+          />
         </Field>
         <div className="grid gap-5 sm:grid-cols-[1fr_9rem]">
           <Field label="Departure date" htmlFor="departureDate">
@@ -53,15 +74,23 @@ export function TravelRequestForm({ manager, today }: { manager: StaffRef | null
             />
           </Field>
           <Field label="Time" htmlFor="departureTime">
-            <Input id="departureTime" name="departureTime" type="time" required />
+            <Input id="departureTime" name="departureTime" type="time" required defaultValue={request?.departureTime ?? undefined} />
           </Field>
         </div>
         <div className="grid gap-5 sm:grid-cols-[1fr_9rem]">
           <Field label="Expected return date" htmlFor="returnDate">
-            <Input id="returnDate" name="returnDate" type="date" required min={departure} defaultValue={departure} key={departure} />
+            <Input
+              id="returnDate"
+              name="returnDate"
+              type="date"
+              required
+              min={departure}
+              defaultValue={request && departure === request.departureDate ? request.returnDate : departure}
+              key={departure}
+            />
           </Field>
           <Field label="Time" htmlFor="returnTime">
-            <Input id="returnTime" name="returnTime" type="time" required />
+            <Input id="returnTime" name="returnTime" type="time" required defaultValue={request?.returnTime ?? undefined} />
           </Field>
         </div>
       </section>
@@ -76,7 +105,13 @@ export function TravelRequestForm({ manager, today }: { manager: StaffRef | null
         <div className="grid gap-5 sm:grid-cols-2">
           {TRAVEL_CODE_FIELDS.map(({ key, label, hint }) => (
             <Field key={key} label={label} htmlFor={key} hint={hint}>
-              <Input id={key} name={key} maxLength={40} defaultValue={DEFAULT_CODES[key]} placeholder={PLACEHOLDERS[key]} />
+              <Input
+                id={key}
+                name={key}
+                maxLength={40}
+                defaultValue={request ? (request[key] ?? "") : DEFAULT_CODES[key]}
+                placeholder={PLACEHOLDERS[key]}
+              />
             </Field>
           ))}
         </div>
@@ -87,7 +122,13 @@ export function TravelRequestForm({ manager, today }: { manager: StaffRef | null
           Comments
         </h2>
         <Field label="Anything your manager should know" htmlFor="comments" optional>
-          <Textarea id="comments" name="comments" maxLength={2000} placeholder="Transport, who you travel with…" />
+          <Textarea
+            id="comments"
+            name="comments"
+            maxLength={2000}
+            placeholder="Transport, who you travel with…"
+            defaultValue={request?.comments ?? ""}
+          />
         </Field>
       </section>
 
@@ -96,10 +137,10 @@ export function TravelRequestForm({ manager, today }: { manager: StaffRef | null
           Goes to <span className="font-bold text-ink">{manager.name}</span> for approval.
         </p>
         <div className="flex gap-2">
-          <Link href="/travel" className={buttonStyles({ variant: "secondary" })}>
+          <Link href={request ? `/travel/${request.id}` : "/travel"} className={buttonStyles({ variant: "secondary" })}>
             Cancel
           </Link>
-          <SubmitButton pendingText="Submitting">Submit request</SubmitButton>
+          <SubmitButton pendingText="Submitting">{request ? "Resubmit" : "Submit request"}</SubmitButton>
         </div>
       </div>
     </form>

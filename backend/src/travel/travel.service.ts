@@ -3,7 +3,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { ConfigService } from '@nestjs/config';
 import { serializeTravelRequest, serializeTravelSignOff } from '../common/serializers.js';
 import { TravelRequest, TravelSignOff, User } from '../entities/index.js';
-import { travelDecisionEmail, travelRequestEmail } from '../mail/mail-templates.js';
+import { travelDecisionEmail, travelRequestEmail, travelReturnedEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
 import { GeocodingService } from './geocoding.service.js';
 import type { CreateTravelRequestDto, CreateTravelSignOffDto, TravelFilterQueryDto } from './travel.dto.js';
@@ -71,16 +71,50 @@ export class TravelService {
   }
 
   async create(user: User, dto: CreateTravelRequestDto) {
+    const manager = await this.lineManager(user);
+    const request = this.em.create(TravelRequest, { traveller: user, approver: manager, ...this.fields(dto) });
+    await this.em.flush();
+    await this.mail.send(travelRequestEmail(manager.email, manager.name, user.name, this.summary(request), this.link(request)));
+    return serializeTravelRequest(request);
+  }
+
+  /** The traveller edits a request their manager sent back, and it goes to their current manager again. */
+  async resubmit(user: User, id: number, dto: CreateTravelRequestDto) {
+    const request = await this.load(user, id);
+    if (request.traveller.id !== user.id) throw new ForbiddenException('Only the traveller can edit this request');
+    if (request.status !== 'returned') throw new BadRequestException('Only a request that was sent back can be edited');
+    const manager = await this.lineManager(user);
+    Object.assign(request, this.fields(dto), { approver: manager, status: 'pending' });
+    await this.em.flush();
+    await this.mail.send(travelRequestEmail(manager.email, manager.name, user.name, this.summary(request), this.link(request), true));
+    return serializeTravelRequest(request);
+  }
+
+  async sendBack(user: User, id: number, comment: string) {
+    const request = await this.load(user, id);
+    if (request.approver.id !== user.id) throw new ForbiddenException('Only the traveller’s manager can send this request back');
+    this.assertPending(request);
+    request.status = 'returned';
+    request.returnComment = comment.trim();
+    request.returnedAt = new Date();
+    await this.em.flush();
+    const { traveller } = request;
+    await this.mail.send(travelReturnedEmail(traveller.email, traveller.name, user.name, request.returnComment, this.summary(request), this.link(request)));
+    return serializeTravelRequest(request);
+  }
+
+  private async lineManager(user: User) {
     if (!user.manager) {
       throw new BadRequestException('You have no line manager set, so there is nobody to approve your request. Ask an administrator to set one.');
     }
+    return this.em.findOneOrFail(User, user.manager.id);
+  }
+
+  private fields(dto: CreateTravelRequestDto) {
     if (`${dto.returnDate} ${dto.returnTime}` <= `${dto.departureDate} ${dto.departureTime}`) {
       throw new BadRequestException('The return must be after the departure');
     }
-    const manager = await this.em.findOneOrFail(User, user.manager.id);
-    const request = this.em.create(TravelRequest, {
-      traveller: user,
-      approver: manager,
+    return {
       destination: dto.destination.trim(),
       purpose: dto.purpose.trim(),
       departureDate: dto.departureDate,
@@ -89,10 +123,7 @@ export class TravelService {
       returnTime: dto.returnTime,
       ...Object.fromEntries(CODE_FIELDS.map((field) => [field, dto[field]?.trim() || null])),
       comments: dto.comments?.trim() || null,
-    });
-    await this.em.flush();
-    await this.mail.send(travelRequestEmail(manager.email, manager.name, user.name, this.summary(request), this.link(request)));
-    return serializeTravelRequest(request);
+    };
   }
 
   async decide(user: User, id: number, approve: boolean, comment?: string) {
@@ -111,7 +142,7 @@ export class TravelService {
   async cancel(user: User, id: number) {
     const request = await this.load(user, id);
     if (request.traveller.id !== user.id) throw new ForbiddenException('Only the traveller can cancel this request');
-    this.assertPending(request);
+    if (request.status !== 'returned') this.assertPending(request);
     request.status = 'cancelled';
     await this.em.flush();
     return serializeTravelRequest(request);
@@ -142,7 +173,9 @@ export class TravelService {
   }
 
   private assertPending(request: TravelRequest) {
-    if (request.status !== 'pending') throw new BadRequestException(`This request has already been ${request.status}`);
+    if (request.status !== 'pending') {
+      throw new BadRequestException(request.status === 'returned' ? 'This request was sent back to the traveller' : `This request has already been ${request.status}`);
+    }
   }
 
   private summary(request: TravelRequest) {

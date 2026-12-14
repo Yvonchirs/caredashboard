@@ -136,7 +136,8 @@ export interface MyWorkStatusDay {
   status: WorkStatus | null;
 }
 
-export type TravelStatus = "pending" | "approved" | "rejected" | "cancelled";
+/** returned: sent back by the manager for the traveller to edit and resubmit. */
+export type TravelStatus = "pending" | "returned" | "approved" | "rejected" | "cancelled";
 
 /** Accounting codes on the travel authorization form, in the template's order. */
 export const TRAVEL_CODE_FIELDS = [
@@ -164,6 +165,9 @@ export type TravelRequest = {
   returnTime: string | null;
   comments: string | null;
   status: TravelStatus;
+  /** What the manager asked to change the last time they sent it back. */
+  returnComment: string | null;
+  returnedAt: string | null;
   decisionComment: string | null;
   decidedAt: string | null;
   createdAt: string;
