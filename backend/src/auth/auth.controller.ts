@@ -1,5 +1,16 @@
 import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../common/current-user.decorator.js';
 import { serializeUser } from '../common/serializers.js';
 import type { User } from '../entities/index.js';
@@ -29,9 +40,12 @@ export class AuthController {
   @HttpCode(204)
   @ApiOperation({
     summary: 'Email a password reset link',
-    description: 'Always returns 204, whether or not the email belongs to an active account, so it cannot be used to discover accounts.',
+    description: 'Sends a link (valid 2 hours, single use) from dashboard@care.org.rw if the email belongs to an active user.',
   })
-  @ApiNoContentResponse()
+  @ApiNoContentResponse({ description: 'Reset link sent' })
+  @ApiNotFoundResponse({ description: 'No user has this email address' })
+  @ApiForbiddenResponse({ description: 'The account is deactivated' })
+  @ApiTooManyRequestsResponse({ description: 'A link was sent less than a minute ago' })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.passwordReset.forgot(dto.email);
   }

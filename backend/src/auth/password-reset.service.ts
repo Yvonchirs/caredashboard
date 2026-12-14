@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { EntityManager } from '@mikro-orm/sqlite';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { hashPassword } from '../common/password.util.js';
 import { User } from '../entities/index.js';
@@ -35,12 +35,15 @@ export class PasswordResetService {
     return this.mail.send(resetEmail(user.name, user.email, this.link(token), RESET_HOURS));
   }
 
-  /** Public "forgot password": always silent about whether the account exists. */
+  /** Public "forgot password": tells the visitor when no user has that email. */
   async forgot(email: string): Promise<void> {
-    const user = await this.em.findOne(User, { email: email.toLowerCase().trim(), isActive: true });
-    if (!user) return;
+    const user = await this.em.findOne(User, { email: email.toLowerCase().trim() });
+    if (!user) throw new NotFoundException('No user exists with this email address. Check the spelling or ask an administrator.');
+    if (!user.isActive) throw new ForbiddenException('This account is deactivated. Ask an administrator to reactivate it.');
     const issuedAt = user.resetTokenExpiresAt ? user.resetTokenExpiresAt.getTime() - this.lifetime(user) : 0;
-    if (Date.now() - issuedAt < RESEND_AFTER_MS) return;
+    if (Date.now() - issuedAt < RESEND_AFTER_MS) {
+      throw new HttpException('A reset link was sent less than a minute ago. Check your inbox, or try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
+    }
     await this.sendAdminReset(user);
   }
 

@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, type Transporter } from 'nodemailer';
 
 export interface MailMessage {
+  /** Overrides MAIL_FROM for this message. */
+  from?: string;
   to: string;
   subject: string;
   text: string;

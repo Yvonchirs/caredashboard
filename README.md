@@ -41,7 +41,7 @@ Fund code managers for travel expenses: Grace manages `CA792` and Emmanuel (`emm
 
 ## Email
 
-New users get an email with a link to choose their password, and anyone can use **Forgot password** on the sign-in page to get a reset link (valid for 2 hours, single use; welcome links last 72 hours). Configure SMTP in `backend/.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) and set `APP_URL` to the address users open. With `SMTP_HOST` empty, emails are only written to the API log, with the link, so you can test locally. Admins still see a one-time password when creating or resetting a user, as a fallback.
+New users get an email with a link to choose their password, and anyone can use **Forgot password** on the sign-in page: if the email belongs to a user, a reset link (valid for 2 hours, single use; welcome links last 72 hours) is emailed from `dashboard@care.org.rw` with the subject "Reset your CARE Dashboard password"; otherwise the page says no user exists with that email. Other emails use `MAIL_FROM`. Configure SMTP in `backend/.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) and set `APP_URL` to the address users open. With `SMTP_HOST` empty, emails are only written to the API log, with the link, so you can test locally. Admins still see a one-time password when creating or resetting a user, as a fallback.
 
 ## Scripts
 

@@ -69,12 +69,13 @@ export async function changePassword(_state: FormState, formData: FormData): Pro
 }
 
 export async function requestPasswordReset(_state: FormState, formData: FormData): Promise<FormState> {
+  const email = text(formData, "email");
   try {
-    await api("/auth/forgot-password", { method: "POST", auth: false, body: { email: text(formData, "email") } });
+    await api("/auth/forgot-password", { method: "POST", auth: false, body: { email } });
   } catch (error) {
     return { error: errorMessage(error) };
   }
-  return { success: "If an account exists for that email, a reset link is on its way. It works for 2 hours." };
+  return { success: `We've sent a reset link to ${email}. It works for 2 hours, so check your inbox (and spam folder).` };
 }
 
 export async function resetPassword(_state: FormState, formData: FormData): Promise<FormState> {

@@ -27,15 +27,18 @@ export function welcomeEmail(name: string, to: string, link: string, hours: numb
   return { to, subject: 'Your CARE Rwanda Activity Board account', text, html };
 }
 
+/** Password reset emails always come from the dashboard mailbox. */
+const RESET_FROM = 'CARE Dashboard <dashboard@care.org.rw>';
+
 export function resetEmail(name: string, to: string, link: string, hours: number): MailMessage {
   const { html, text } = layout(
     'Reset your password',
-    `Hi ${name.split(' ')[0]}, we received a request to reset your Activity Board password. Choose a new one with the button below.`,
+    `Hi ${name.split(' ')[0]}, we received a request to reset your CARE Dashboard password. Choose a new one with the button below.`,
     link,
     'Choose a new password',
     `This link works for ${hours} ${hours === 1 ? 'hour' : 'hours'} and can be used once. If you didn't ask for it, you can ignore this email and your password stays the same.`,
   );
-  return { to, subject: 'Reset your Activity Board password', text, html };
+  return { from: RESET_FROM, to, subject: 'Reset your CARE Dashboard password', text, html };
 }
 
 export function travelRequestEmail(
