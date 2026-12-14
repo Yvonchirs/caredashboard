@@ -156,19 +156,6 @@ export function PrintableForm({ request }: { request: TravelRequestDetail }) {
             </Line>
           </>
         )}
-        <Line>
-          Date and time of arrival at the initial place of departure (duty base): ___/___/_____ at <Blank className="min-w-16" />
-        </Line>
-        <Line>
-          Name and signature of the appointed authority (duty base): <Blank className="min-w-64" />
-        </Line>
-      </div>
-
-      <div className="mt-5">
-        <p className="font-bold">COMMENTS</p>
-        <p className="mt-1 min-h-20 border-b border-black whitespace-pre-line">
-          {[request.comments, request.decisionComment && `Approver: ${request.decisionComment}`].filter(Boolean).join("\n")}
-        </p>
       </div>
 
       <footer className="mt-10 border-t border-black pt-2 text-center text-[8pt]">
