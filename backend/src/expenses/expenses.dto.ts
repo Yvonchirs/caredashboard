@@ -15,7 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ISO_DATE } from '../common/date.util.js';
-import { EXPENSE_KINDS, EXPENSE_STATUSES, type ExpenseKind, type ExpenseStatus } from '../entities/index.js';
+import { EXPENSE_ACTIONS, EXPENSE_KINDS, EXPENSE_STATUSES, type ExpenseAction, type ExpenseKind, type ExpenseStatus } from '../entities/index.js';
 import { TravelRequestDto } from '../travel/travel.dto.js';
 import { StaffRefDto } from '../users/users.dto.js';
 
@@ -61,6 +61,18 @@ export class ExpenseDayDto {
   @ApiProperty() @IsBoolean() dinner: boolean;
 }
 
+class ExpenseActorDto {
+  @ApiProperty() id: number;
+  @ApiProperty() name: string;
+}
+
+export class ExpenseEventDto {
+  @ApiProperty({ enum: EXPENSE_ACTIONS }) action: ExpenseAction;
+  @ApiProperty({ type: ExpenseActorDto }) by: ExpenseActorDto;
+  @ApiProperty({ example: '2026-12-14T09:30:00.000Z' }) at: string;
+  @ApiProperty({ type: String, nullable: true }) comment: string | null;
+}
+
 export class ExpenseRequestDto {
   @ApiProperty() id: number;
   @ApiProperty({ enum: EXPENSE_KINDS, description: 'advance (before or during the trip) or reimbursement (after it)' }) kind: ExpenseKind;
@@ -71,7 +83,14 @@ export class ExpenseRequestDto {
   @ApiProperty({ type: [ExpenseDayDto], description: 'Every day of the trip, with the meals asked for' }) days: ExpenseDayDto[];
   @ApiProperty({ type: MealRatesDto, description: 'Rates in force when the request was submitted' }) rates: MealRatesDto;
   @ApiProperty({ example: 50000, description: 'RWF' }) total: number;
-  @ApiProperty({ enum: EXPENSE_STATUSES }) status: ExpenseStatus;
+  @ApiProperty({
+    enum: EXPENSE_STATUSES,
+    description: 'checking: waiting for a controller; pending: checked, waiting for the fund code manager; returned: sent back to the requester to edit',
+  })
+  status: ExpenseStatus;
+  @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Controller who checked it against the policy' }) checkedBy: StaffRefDto | null;
+  @ApiProperty({ type: Date, nullable: true }) checkedAt: Date | null;
+  @ApiProperty({ type: [ExpenseEventDto], description: 'Every step so far, oldest first' }) history: ExpenseEventDto[];
   @ApiProperty({ type: String, nullable: true }) decisionComment: string | null;
   @ApiProperty({ type: Date, nullable: true }) decidedAt: Date | null;
   @ApiProperty() createdAt: Date;
@@ -90,6 +109,15 @@ export class DraftQueryDto {
   @ApiProperty({ description: 'Approved travel request id' }) @Type(() => Number) @IsInt() travelId: number;
 }
 
+export class UpdateExpenseDaysDto {
+  @ApiProperty({ type: [ExpenseDayDto] })
+  @ValidateNested({ each: true })
+  @Type(() => ExpenseDayDto)
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_EXPENSE_DAYS)
+  days: ExpenseDayDto[];
+}
+
 export class CreateExpenseRequestDto {
   @ApiProperty({ description: 'Approved travel request id' }) @IsInt() travelId: number;
 
@@ -99,6 +127,14 @@ export class CreateExpenseRequestDto {
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_EXPENSE_DAYS)
   days: ExpenseDayDto[];
+}
+
+export class ExpenseReturnDto {
+  @ApiProperty({ example: 'Lunch on 8 Dec was provided by the workshop; please untick it.', description: 'What the requester should change' })
+  @IsString({ message: 'Add a comment saying what to change' })
+  @MinLength(1, { message: 'Add a comment saying what to change' })
+  @MaxLength(1000)
+  comment: string;
 }
 
 export class ExpenseDecisionDto {

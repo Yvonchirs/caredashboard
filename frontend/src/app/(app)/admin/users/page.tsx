@@ -52,6 +52,7 @@ export default async function UsersPage() {
                     {user.role === "admin" ? <Badge tone="brand">Admin</Badge> : <Badge>Staff</Badge>}
                     {user.role !== "admin" && user.canPostNotices && <Badge tone="ink">Notices</Badge>}
                     {user.role !== "admin" && user.canSeeWorkStatus && <Badge tone="ink">Access list</Badge>}
+                    {user.isExpenseController && <Badge tone="ink">Expense controller</Badge>}
                   </div>
                 </td>
                 <td className="px-5 py-3.5">

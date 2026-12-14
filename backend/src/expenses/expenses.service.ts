@@ -1,3 +1,4 @@
+import type { FilterQuery } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/sqlite';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -7,21 +8,32 @@ import {
   ExpenseRequest,
   FundCode,
   MEALS,
+  type ExpenseAction,
   type ExpenseDay,
   type ExpenseKind,
+  type ExpenseStatus,
   type Meal,
   MealRate,
   normalizeFundCode,
   TravelRequest,
   User,
 } from '../entities/index.js';
-import { expenseDecisionEmail, expenseRequestEmail } from '../mail/mail-templates.js';
+import { expenseCheckEmail, expenseDecisionEmail, expenseRequestEmail, expenseReturnedEmail } from '../mail/mail-templates.js';
 import { MailService } from '../mail/mail.service.js';
-import { type CreateExpenseRequestDto, MAX_EXPENSE_DAYS, type MealRatesDto, type SaveFundCodeDto } from './expenses.dto.js';
+import {
+  type CreateExpenseRequestDto,
+  type ExpenseDayDto,
+  MAX_EXPENSE_DAYS,
+  type MealRatesDto,
+  type SaveFundCodeDto,
+  type UpdateExpenseDaysDto,
+} from './expenses.dto.js';
 
 type Rates = Record<Meal, number>;
 
-const POPULATE = ['travel', 'travel.traveller', 'travel.approver', 'requester', 'approver'] as const;
+const POPULATE = ['travel', 'travel.traveller', 'travel.approver', 'requester', 'approver', 'checkedBy'] as const;
+/** Statuses that block another request on the same trip, so nobody is paid twice. */
+const OPEN: ExpenseStatus[] = ['checking', 'pending', 'returned', 'approved'];
 const rwf = new Intl.NumberFormat('en-US');
 
 @Injectable()
@@ -80,7 +92,9 @@ export class ExpensesService {
     await this.em.remove(fundCode).flush();
   }
 
-  // Expense requests: an advance before or during the trip, a reimbursement claim once it is over
+  // Expense requests: an advance before or during the trip, a reimbursement claim once it is over.
+  // Flow: requester → any expense controller checks it against the policy → fund code manager approves.
+  // A controller (while checking) or the manager (while pending) can send it back for the requester to edit.
 
   async mine(user: User) {
     return this.list({ requester: user });
@@ -88,6 +102,11 @@ export class ExpensesService {
 
   async toApprove(user: User) {
     return this.list({ approver: user });
+  }
+
+  async toCheck(user: User) {
+    if (!user.isExpenseController) throw new ForbiddenException('Only expense controllers can check requests');
+    return this.list({ requester: { $ne: user.id }, $or: [{ status: 'checking' }, { checkedBy: user }] });
   }
 
   async all() {
@@ -107,7 +126,8 @@ export class ExpensesService {
     const blocker =
       (open && this.openMessage(open)) ||
       fundBlocker ||
-      (MEALS.every((meal) => rates[meal] === 0) ? 'Meal rates have not been set yet. Ask an administrator to set them.' : null);
+      (MEALS.every((meal) => rates[meal] === 0) ? 'Meal rates have not been set yet. Ask an administrator to set them.' : null) ||
+      ((await this.controllers(user)).length === 0 ? 'No expense controller has been assigned yet. Ask an administrator.' : null);
     return {
       travel: serializeTravelRequest(travel),
       dates: this.tripDates(travel),
@@ -124,10 +144,149 @@ export class ExpensesService {
     if (open) throw new ConflictException(this.openMessage(open));
     const { approver, blocker } = await this.findApprover(user, travel);
     if (!approver) throw new BadRequestException(blocker);
+    const controllers = await this.requireControllers(user);
 
+    const request = this.em.create(ExpenseRequest, {
+      kind: this.kindFor(travel),
+      travel,
+      requester: user,
+      approver,
+      fundCode: normalizeFundCode(travel.fundCode!),
+      ...(await this.priceDays(travel, dto.days)),
+      history: [this.event('submitted', user)],
+    });
+    await this.em.flush();
+    await this.notifyControllers(controllers, request);
+    return serializeExpenseRequest(request);
+  }
+
+  /** The requester edits a request that was sent back; it goes through the check again, at today's rates. */
+  async resubmit(user: User, id: number, dto: UpdateExpenseDaysDto) {
+    const request = await this.load(user, id);
+    if (request.requester.id !== user.id) throw new ForbiddenException('Only the requester can edit this request');
+    if (request.status !== 'returned') throw new BadRequestException('Only a request that was sent back can be edited');
+    const travel = await this.loadOwnApprovedTravel(user, request.travel.id);
+    const { approver, blocker } = await this.findApprover(user, travel);
+    if (!approver) throw new BadRequestException(blocker);
+    const controllers = await this.requireControllers(user);
+
+    Object.assign(request, await this.priceDays(travel, dto.days));
+    request.approver = approver;
+    request.fundCode = normalizeFundCode(travel.fundCode!);
+    request.status = 'checking';
+    request.checkedBy = null;
+    request.checkedAt = null;
+    this.record(request, 'resubmitted', user);
+    await this.em.flush();
+    await this.notifyControllers(controllers, request);
+    return serializeExpenseRequest(request);
+  }
+
+  async check(user: User, id: number, comment?: string) {
+    const request = await this.load(user, id);
+    this.assertCanCheck(user, request);
+    if (request.approver.id === user.id) {
+      throw new ForbiddenException('You approve this request as fund code manager, so another controller must check it');
+    }
+    request.status = 'pending';
+    request.checkedBy = user;
+    request.checkedAt = new Date();
+    this.record(request, 'checked', user, comment);
+    await this.em.flush();
+    const { approver } = request;
+    await this.mail.send(
+      expenseRequestEmail(approver.email, request.kind, approver.name, request.requester.name, user.name, this.summary(request), this.link(request)),
+    );
+    return serializeExpenseRequest(request);
+  }
+
+  async sendBack(user: User, id: number, comment: string) {
+    const request = await this.load(user, id);
+    if (request.status === 'checking') this.assertCanCheck(user, request);
+    else if (request.status === 'pending') {
+      if (request.approver.id !== user.id) throw new ForbiddenException('Only the fund code manager can send this request back now');
+    } else throw new BadRequestException(`This request is ${this.statusText(request.status)}, so it cannot be sent back`);
+    request.status = 'returned';
+    this.record(request, 'returned', user, comment);
+    await this.em.flush();
+    const { requester } = request;
+    await this.mail.send(expenseReturnedEmail(requester.email, request.kind, requester.name, user.name, comment.trim(), this.summary(request), this.link(request)));
+    return serializeExpenseRequest(request);
+  }
+
+  async decide(user: User, id: number, approve: boolean, comment?: string) {
+    const request = await this.load(user, id);
+    if (request.approver.id !== user.id) throw new ForbiddenException('Only the fund code manager can approve or reject this request');
+    if (request.status !== 'pending') throw new BadRequestException(`This request is ${this.statusText(request.status)}, so it cannot be decided now`);
+    request.status = approve ? 'approved' : 'rejected';
+    request.decisionComment = comment?.trim() || null;
+    request.decidedAt = new Date();
+    this.record(request, approve ? 'approved' : 'rejected', user, comment);
+    await this.em.flush();
+    const { requester } = request;
+    await this.mail.send(
+      expenseDecisionEmail(requester.email, request.kind, requester.name, approve, user.name, this.summary(request), this.link(request)),
+    );
+    return serializeExpenseRequest(request);
+  }
+
+  async cancel(user: User, id: number) {
+    const request = await this.load(user, id);
+    if (request.requester.id !== user.id) throw new ForbiddenException('Only the requester can cancel this request');
+    if (!['checking', 'pending', 'returned'].includes(request.status)) {
+      throw new BadRequestException(`This request is ${this.statusText(request.status)}, so it cannot be cancelled`);
+    }
+    request.status = 'cancelled';
+    this.record(request, 'cancelled', user);
+    await this.em.flush();
+    return serializeExpenseRequest(request);
+  }
+
+  private async list(where: FilterQuery<ExpenseRequest>) {
+    const requests = await this.em.find(ExpenseRequest, where, { populate: POPULATE, orderBy: { createdAt: 'desc', id: 'desc' } });
+    return requests.map(serializeExpenseRequest);
+  }
+
+  /** Visible to the requester, the fund code manager, expense controllers and admins. */
+  private async load(user: User, id: number) {
+    const request = await this.em.findOne(ExpenseRequest, id, { populate: POPULATE });
+    if (!request) throw new NotFoundException('Expense request not found');
+    const allowed = user.role === 'admin' || user.isExpenseController || request.requester.id === user.id || request.approver.id === user.id;
+    if (!allowed) throw new ForbiddenException('You cannot view this expense request');
+    return request;
+  }
+
+  private assertCanCheck(user: User, request: ExpenseRequest) {
+    if (!user.isExpenseController) throw new ForbiddenException('Only expense controllers can check requests');
+    if (request.requester.id === user.id) throw new ForbiddenException('You cannot check your own request');
+    if (request.status !== 'checking') throw new BadRequestException(`This request is ${this.statusText(request.status)}, so it cannot be checked`);
+  }
+
+  /** Active controllers other than the requester. */
+  private async controllers(requester: User) {
+    return this.em.find(User, { isExpenseController: true, isActive: true, id: { $ne: requester.id } });
+  }
+
+  private async requireControllers(requester: User) {
+    const controllers = await this.controllers(requester);
+    if (!controllers.length) throw new BadRequestException('No expense controller has been assigned yet. Ask an administrator.');
+    return controllers;
+  }
+
+  private async notifyControllers(controllers: User[], request: ExpenseRequest) {
+    const resubmitted = !!request.history?.some(({ action }) => action === 'returned');
+    for (const controller of controllers) {
+      await this.mail.send(
+        expenseCheckEmail(controller.email, request.kind, controller.name, request.requester.name, resubmitted, this.summary(request), this.link(request)),
+      );
+    }
+  }
+
+  /** Validates the ticked meals against the trip and prices them at today's rates. */
+  private async priceDays(travel: TravelRequest, input: ExpenseDayDto[]) {
     const dates = this.tripDates(travel);
-    const byDate = new Map(dto.days.map((day) => [day.date, day]));
-    if (byDate.size !== dto.days.length) throw new BadRequestException('Each date can only appear once');
+    const byDate = new Map(input.map((day) => [day.date, day]));
+    if (byDate.size !== input.length) throw new BadRequestException('Each date can only appear once');
     const outside = [...byDate.keys()].find((date) => !dates.includes(date));
     if (outside) throw new BadRequestException(`${outside} is not a day of this trip`);
     const days: ExpenseDay[] = dates.map((date) => {
@@ -140,61 +299,25 @@ export class ExpensesService {
     if (MEALS.every((meal) => counts[meal] === 0)) throw new BadRequestException('Tick at least one meal');
     const unpriced = MEALS.filter((meal) => counts[meal] > 0 && rates[meal] === 0);
     if (unpriced.length) throw new BadRequestException(`No rate is set for ${unpriced.join(' and ')}. Ask an administrator to set it.`);
-
-    const request = this.em.create(ExpenseRequest, {
-      kind: this.kindFor(travel),
-      travel,
-      requester: user,
-      approver,
-      fundCode: normalizeFundCode(travel.fundCode!),
+    return {
       days,
       breakfastRate: rates.breakfast,
       lunchRate: rates.lunch,
       dinnerRate: rates.dinner,
       total: MEALS.reduce((sum, meal) => sum + counts[meal] * rates[meal], 0),
-    });
-    await this.em.flush();
-    await this.mail.send(expenseRequestEmail(approver.email, request.kind, approver.name, user.name, this.summary(request), this.link(request)));
-    return serializeExpenseRequest(request);
+    };
   }
 
-  async decide(user: User, id: number, approve: boolean, comment?: string) {
-    const request = await this.load(user, id);
-    if (request.approver.id !== user.id) throw new ForbiddenException('Only the fund code manager can approve or reject this request');
-    this.assertPending(request);
-    request.status = approve ? 'approved' : 'rejected';
-    request.decisionComment = comment?.trim() || null;
-    request.decidedAt = new Date();
-    await this.em.flush();
-    const { requester } = request;
-    await this.mail.send(
-      expenseDecisionEmail(requester.email, request.kind, requester.name, approve, user.name, this.summary(request), this.link(request)),
-    );
-    return serializeExpenseRequest(request);
+  private event(action: ExpenseAction, user: User, comment?: string) {
+    return { action, by: { id: user.id, name: user.name }, at: new Date().toISOString(), comment: comment?.trim() || null };
   }
 
-  async cancel(user: User, id: number) {
-    const request = await this.load(user, id);
-    if (request.requester.id !== user.id) throw new ForbiddenException('Only the requester can cancel this request');
-    this.assertPending(request);
-    request.status = 'cancelled';
-    await this.em.flush();
-    return serializeExpenseRequest(request);
+  private record(request: ExpenseRequest, action: ExpenseAction, user: User, comment?: string) {
+    request.history = [...(request.history ?? []), this.event(action, user, comment)];
   }
 
-  private async list(where: Partial<Record<'requester' | 'approver', User>>) {
-    const requests = await this.em.find(ExpenseRequest, where, { populate: POPULATE, orderBy: { createdAt: 'desc', id: 'desc' } });
-    return requests.map(serializeExpenseRequest);
-  }
-
-  /** Visible to the requester, the fund code manager and admins. */
-  private async load(user: User, id: number) {
-    const request = await this.em.findOne(ExpenseRequest, id, { populate: POPULATE });
-    if (!request) throw new NotFoundException('Expense request not found');
-    if (user.role !== 'admin' && request.requester.id !== user.id && request.approver.id !== user.id) {
-      throw new ForbiddenException('You cannot view this expense request');
-    }
-    return request;
+  private statusText(status: ExpenseStatus) {
+    return { checking: 'waiting for a controller', pending: 'waiting for approval', returned: 'sent back', approved: 'approved', rejected: 'rejected', cancelled: 'cancelled' }[status];
   }
 
   private async loadOwnApprovedTravel(user: User, travelId: number) {
@@ -221,14 +344,13 @@ export class ExpensesService {
     return { approver: manager, blocker: null };
   }
 
-  /** One pending or approved request per trip, of either kind, so nobody is paid twice. */
   private async openRequest(travel: TravelRequest) {
-    return this.em.findOne(ExpenseRequest, { travel, status: { $in: ['pending', 'approved'] } });
+    return this.em.findOne(ExpenseRequest, { travel, status: { $in: OPEN } });
   }
 
   private openMessage(open: ExpenseRequest) {
     const what = open.kind === 'advance' ? 'an advance' : 'a reimbursement claim';
-    return `This trip already has ${what} (#${open.id}, ${open.status}).`;
+    return `This trip already has ${what} (#${open.id}, ${this.statusText(open.status)}).`;
   }
 
   /** The trip is over once its return date and time have passed (end of the day when no time is set), Kigali time. */
@@ -246,10 +368,6 @@ export class ExpensesService {
     const manager = await this.em.findOne(User, id);
     if (!manager || !manager.isActive) throw new BadRequestException('Choose an active user to manage this fund code');
     return manager;
-  }
-
-  private assertPending(request: ExpenseRequest) {
-    if (request.status !== 'pending') throw new BadRequestException(`This request has already been ${request.status}`);
   }
 
   private summary(request: ExpenseRequest) {

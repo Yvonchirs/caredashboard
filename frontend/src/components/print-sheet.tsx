@@ -3,17 +3,10 @@ import type { ReactNode } from "react";
 import { TRAVEL_CODE_FIELDS, type TravelRequest } from "@/lib/types";
 
 /** YYYY-MM-DD → DD/MM/YYYY, as on CARE's paper forms. */
-export const dmy = (iso: string) =>
-  `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+export const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 export function Blank({ className = "min-w-40" }: { className?: string }) {
-  return (
-    <span
-      className={`inline-block border-b border-black align-bottom ${className}`}
-    >
-      &nbsp;
-    </span>
-  );
+  return <span className={`inline-block border-b border-black align-bottom ${className}`}>&nbsp;</span>;
 }
 
 export function Line({ children }: { children: ReactNode }) {
@@ -45,9 +38,7 @@ export function PrintSheet({
           className="h-12 w-auto justify-self-start"
         />
         <div>
-          <p className="text-[10pt] font-bold tracking-wide">
-            CARE INTERNATIONAL IN RWANDA
-          </p>
+          <p className="text-[10pt] font-bold tracking-wide">CARE INTERNATIONAL IN RWANDA</p>
           <h1 className="mt-2 text-[16pt] font-bold underline">{title}</h1>
           <p className="mt-1 text-[9pt]">{reference}</p>
         </div>
@@ -57,10 +48,7 @@ export function PrintSheet({
 
       <footer className="mt-10 border-t border-black pt-2 text-center text-[8pt]">
         <p className="font-bold">CARE INTERNATIONAL IN RWANDA</p>
-        <p>
-          B.P. 550, KIGALI • RWANDA • KACYIRU • Tél. : + (250) 0788304454 /
-          0788306241 • E-mail : care.rw@co.care.org
-        </p>
+        <p>B.P. 550, KIGALI • RWANDA • KACYIRU • Tél. : + (250) 0788304454 / 0788306241 • E-mail : care.rw@co.care.org</p>
         {appendix && <p className="mt-1">{appendix}</p>}
       </footer>
     </article>
@@ -88,10 +76,7 @@ export function PrintCodesTable({ request }: { request: TravelRequest }) {
         </tr>
         <tr>
           {TRAVEL_CODE_FIELDS.map(({ key }) => (
-            <td
-              key={key}
-              className="h-7 border border-black px-1 py-1 font-bold"
-            >
+            <td key={key} className="h-7 border border-black px-1 py-1 font-bold">
               {request[key] ?? ""}
             </td>
           ))}

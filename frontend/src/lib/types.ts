@@ -19,6 +19,8 @@ export interface User {
   canPostNotices: boolean;
   /** May see who is working where by name. Always true for admins. */
   canSeeWorkStatus: boolean;
+  /** Checks expense requests against the policy before the fund code manager approves them. */
+  isExpenseController: boolean;
   projects: ProjectRef[];
   /** Line manager who approves travel requests. */
   manager: StaffRef | null;
@@ -210,7 +212,12 @@ export type ExpenseKind = "advance" | "reimbursement";
 
 export const EXPENSE_KIND_LABEL: Record<ExpenseKind, string> = { advance: "Advance", reimbursement: "Reimbursement" };
 
-export type ExpenseStatus = "pending" | "approved" | "rejected" | "cancelled";
+/** checking: waiting for a controller; pending: checked, waiting for the fund code manager; returned: sent back to edit. */
+export type ExpenseStatus = "checking" | "pending" | "returned" | "approved" | "rejected" | "cancelled";
+
+export type ExpenseAction = "submitted" | "checked" | "returned" | "resubmitted" | "approved" | "rejected" | "cancelled";
+
+export type ExpenseEvent = { action: ExpenseAction; by: { id: number; name: string }; at: string; comment: string | null };
 
 export type ExpenseRequest = {
   id: number;
@@ -223,6 +230,9 @@ export type ExpenseRequest = {
   rates: MealRates;
   total: number;
   status: ExpenseStatus;
+  checkedBy: StaffRef | null;
+  checkedAt: string | null;
+  history: ExpenseEvent[];
   decisionComment: string | null;
   decidedAt: string | null;
   createdAt: string;

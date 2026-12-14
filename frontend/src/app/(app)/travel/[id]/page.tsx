@@ -9,6 +9,7 @@ import { APP_TIME_ZONE, formatLongDate, todayIso } from "@/lib/dates";
 import { formatRwf } from "@/lib/money";
 import { requireUser } from "@/lib/session";
 import { EXPENSE_KIND_LABEL, TRAVEL_CODE_FIELDS, type ExpenseRequest, type TravelRequestDetail } from "@/lib/types";
+import { ExpenseStatusBadge, OPEN_EXPENSE_STATUSES } from "../../expenses/expense-ui";
 import { TravelStatusBadge } from "../travel-ui";
 import { SignOffForm } from "./sign-off-form";
 import { SignOffCard, signOffLabels } from "./sign-off-ui";
@@ -54,7 +55,7 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
     isTraveller && approved
       ? (await api<ExpenseRequest[]>("/expense-requests/mine")).filter((expense) => expense.travel.id === request.id)
       : [];
-  const openExpense = expenses.find(({ status }) => status === "pending" || status === "approved");
+  const openExpense = expenses.find(({ status }) => OPEN_EXPENSE_STATUSES.includes(status));
   const now = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE }).format(
     new Date(),
   );
@@ -188,7 +189,7 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
                             <span className="font-bold tabular">{formatRwf(expense.total)}</span>
                             <span className="ml-2 text-ink-muted">{EXPENSE_KIND_LABEL[expense.kind]}</span>
                           </span>
-                          <TravelStatusBadge status={expense.status} />
+                          <ExpenseStatusBadge status={expense.status} />
                         </Link>
                       </li>
                     ))}

@@ -26,6 +26,8 @@ export class UserDto {
   canPostNotices: boolean;
   @ApiProperty({ description: 'May see who is working where, by name (always true for admins)' })
   canSeeWorkStatus: boolean;
+  @ApiProperty({ description: 'Checks expense requests against the policy before the fund code manager approves them' })
+  isExpenseController: boolean;
   @ApiProperty({ type: [ProjectRefDto], description: 'Projects the user may log activities for' })
   projects: ProjectRefDto[];
   @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Line manager who approves travel requests' })
@@ -70,6 +72,11 @@ export class CreateUserDto {
   @IsOptional()
   @IsBoolean()
   canSeeWorkStatus?: boolean;
+
+  @ApiPropertyOptional({ default: false, description: 'Make the user an expense controller' })
+  @IsOptional()
+  @IsBoolean()
+  isExpenseController?: boolean;
 
   @ApiPropertyOptional({ type: Number, nullable: true, description: 'Line manager (user id) who approves their travel requests; null clears it' })
   @IsOptional()

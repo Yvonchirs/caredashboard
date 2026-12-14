@@ -221,6 +221,7 @@ function userBody(formData: FormData) {
     projectIds: ids(formData, "projectIds"),
     canPostNotices: formData.get("canPostNotices") === "on",
     canSeeWorkStatus: formData.get("canSeeWorkStatus") === "on",
+    isExpenseController: formData.get("isExpenseController") === "on",
     managerId: Number(text(formData, "managerId")) || null,
   };
 }
@@ -446,19 +447,13 @@ export async function deleteFundCode(id: number): Promise<FormState> {
 }
 
 /** Meal tick boxes are named "<date>:<meal>". */
+const mealDays = (dates: string[], formData: FormData) =>
+  dates.map((date) => ({ date, ...Object.fromEntries(MEALS.map(({ key }) => [key, formData.get(`${date}:${key}`) === "on"])) }));
+
 export async function createExpenseRequest(travelId: number, dates: string[], _state: FormState, formData: FormData): Promise<FormState> {
   let id: number;
   try {
-    ({ id } = await api<{ id: number }>("/expense-requests", {
-      method: "POST",
-      body: {
-        travelId,
-        days: dates.map((date) => ({
-          date,
-          ...Object.fromEntries(MEALS.map(({ key }) => [key, formData.get(`${date}:${key}`) === "on"])),
-        })),
-      },
-    }));
+    ({ id } = await api<{ id: number }>("/expense-requests", { method: "POST", body: { travelId, days: mealDays(dates, formData) } }));
   } catch (error) {
     return { error: errorMessage(error) };
   }
@@ -467,19 +462,35 @@ export async function createExpenseRequest(travelId: number, dates: string[], _s
   redirect(`/expenses/${id}?submitted=1`);
 }
 
-export async function decideExpenseRequest(
-  id: number,
-  decision: "approve" | "reject",
-  _state: FormState,
-  formData: FormData,
-): Promise<FormState> {
+/** Edits a request that was sent back and resubmits it to the controllers. */
+export async function updateExpenseRequest(id: number, dates: string[], _state: FormState, formData: FormData): Promise<FormState> {
   try {
-    await api(`/expense-requests/${id}/${decision}`, { method: "POST", body: { comment: text(formData, "comment") || undefined } });
+    await api(`/expense-requests/${id}`, { method: "PATCH", body: { days: mealDays(dates, formData) } });
   } catch (error) {
     return { error: errorMessage(error) };
   }
   revalidatePath("/expenses", "layout");
-  return { success: decision === "approve" ? "Request approved." : "Request rejected." };
+  redirect(`/expenses/${id}?submitted=1`);
+}
+
+const STEP_DONE = { check: "Checked and sent to the approver.", "send-back": "Sent back to the requester.", approve: "Request approved.", reject: "Request rejected." };
+
+/** A controller checks or sends back; the fund code manager approves, rejects or sends back. */
+export async function decideExpenseRequest(
+  id: number,
+  step: keyof typeof STEP_DONE,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const comment = text(formData, "comment");
+  if (step === "send-back" && !comment) return { error: "Add a comment saying what to change." };
+  try {
+    await api(`/expense-requests/${id}/${step}`, { method: "POST", body: { comment: comment || undefined } });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath("/expenses", "layout");
+  return { success: STEP_DONE[step] };
 }
 
 export async function cancelExpenseRequest(id: number): Promise<FormState> {

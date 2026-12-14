@@ -13,6 +13,7 @@ export function serializeUser(user: User) {
     mustChangePassword: user.mustChangePassword,
     canPostNotices: user.role === 'admin' || user.canPostNotices,
     canSeeWorkStatus: user.role === 'admin' || user.canSeeWorkStatus,
+    isExpenseController: user.isExpenseController,
     projects: user.projects.isInitialized()
       ? user.projects.getItems().map((p) => ({ id: p.id, name: p.name, code: p.code }))
       : [],
@@ -135,6 +136,9 @@ export function serializeExpenseRequest(request: ExpenseRequest) {
     rates: { breakfast: request.breakfastRate, lunch: request.lunchRate, dinner: request.dinnerRate },
     total: request.total,
     status: request.status,
+    checkedBy: request.checkedBy ? serializeStaffRef(request.checkedBy) : null,
+    checkedAt: request.checkedAt ?? null,
+    history: request.history ?? [],
     decisionComment: request.decisionComment ?? null,
     decidedAt: request.decidedAt ?? null,
     createdAt: request.createdAt,

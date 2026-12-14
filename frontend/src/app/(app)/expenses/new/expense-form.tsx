@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Alert, buttonStyles } from "@/components/ui";
-import { createExpenseRequest } from "@/lib/actions";
+import { createExpenseRequest, updateExpenseRequest } from "@/lib/actions";
 import { formatRwf } from "@/lib/money";
-import { type ExpenseKind, MEALS, type Meal, type MealRates, type StaffRef } from "@/lib/types";
+import { type ExpenseDay, type ExpenseKind, MEALS, type Meal, type MealRates, type StaffRef } from "@/lib/types";
 import { countMeals, dayTotal, MealTable } from "../meal-grid";
 
 type Ticks = Record<string, Record<Meal, boolean>>;
@@ -20,6 +20,8 @@ export function ExpenseForm({
   rates,
   approver,
   fundCode,
+  requestId,
+  initialDays,
 }: {
   travelId: number;
   kind: ExpenseKind;
@@ -27,9 +29,22 @@ export function ExpenseForm({
   rates: MealRates;
   approver: StaffRef;
   fundCode: string;
+  /** Set when editing a request that was sent back. */
+  requestId?: number;
+  initialDays?: ExpenseDay[];
 }) {
-  const [state, action] = useActionState(createExpenseRequest.bind(null, travelId, dates), undefined);
-  const [ticks, setTicks] = useState<Ticks>(() => Object.fromEntries(dates.map((date) => [date, emptyDay()])));
+  const [state, action] = useActionState(
+    requestId ? updateExpenseRequest.bind(null, requestId, dates) : createExpenseRequest.bind(null, travelId, dates),
+    undefined,
+  );
+  const [ticks, setTicks] = useState<Ticks>(() =>
+    Object.fromEntries(
+      dates.map((date) => {
+        const day = initialDays?.find((initial) => initial.date === date);
+        return [date, day ? { breakfast: day.breakfast, lunch: day.lunch, dinner: day.dinner } : emptyDay()];
+      }),
+    ),
+  );
 
   const days = dates.map((date) => ticks[date]);
   const total = days.reduce((sum, day) => sum + dayTotal(day, rates), 0);
@@ -89,16 +104,16 @@ export function ExpenseForm({
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <p className="text-sm text-ink-muted">
-            Goes to <span className="font-bold text-ink">{approver.name}</span>, manager of fund code{" "}
-            <span className="font-mono">{fundCode}</span>
+          <p className="max-w-md text-right text-sm text-ink-muted">
+            Checked by an expense controller, then approved by <span className="font-bold text-ink">{approver.name}</span>, manager of
+            fund code <span className="font-mono">{fundCode}</span>
           </p>
           <div className="flex gap-2">
-            <Link href={`/travel/${travelId}`} className={buttonStyles({ variant: "secondary" })}>
+            <Link href={requestId ? `/expenses/${requestId}` : `/travel/${travelId}`} className={buttonStyles({ variant: "secondary" })}>
               Cancel
             </Link>
             <SubmitButton disabled={meals === 0} pendingText="Sending">
-              Send request
+              {requestId ? "Resubmit" : "Send request"}
             </SubmitButton>
           </div>
         </div>

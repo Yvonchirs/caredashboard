@@ -34,6 +34,7 @@ export class UsersService {
       mustChangePassword: true,
       canPostNotices: dto.canPostNotices ?? false,
       canSeeWorkStatus: dto.canSeeWorkStatus ?? false,
+      isExpenseController: dto.isExpenseController ?? false,
     });
     if (dto.projectIds) user.projects.set(await this.loadProjects(dto.projectIds));
     if (dto.managerId) user.manager = await this.loadManager(dto.managerId);
@@ -54,6 +55,7 @@ export class UsersService {
     if (dto.isActive !== undefined) user.isActive = dto.isActive;
     if (dto.canPostNotices !== undefined) user.canPostNotices = dto.canPostNotices;
     if (dto.canSeeWorkStatus !== undefined) user.canSeeWorkStatus = dto.canSeeWorkStatus;
+    if (dto.isExpenseController !== undefined) user.isExpenseController = dto.isExpenseController;
     if (dto.projectIds !== undefined) user.projects.set(await this.loadProjects(dto.projectIds));
     if (dto.managerId !== undefined) {
       if (dto.managerId === user.id) throw new BadRequestException('A user cannot be their own manager');

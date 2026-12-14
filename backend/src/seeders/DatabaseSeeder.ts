@@ -247,6 +247,10 @@ export class DatabaseSeeder extends Seeder {
     for (const [meal, amount] of Object.entries(rates)) em.create(MealRate, { meal: meal as keyof typeof rates, amount });
     em.create(FundCode, { code: 'CA792', name: "Women's economic empowerment award", manager: grace });
     const emmanuel = byFirstName('Emmanuel');
+    // Expense controllers check requests against the policy before the fund code manager sees them.
+    emmanuel.isExpenseController = true;
+    diane.isExpenseController = true;
+    const step = (action: 'submitted' | 'checked', by: User) => ({ action, by: { id: by.id, name: by.name }, at: new Date().toISOString(), comment: null });
     em.create(FundCode, { code: 'CA815', name: 'Climate-resilient agriculture award', manager: emmanuel });
 
     const priced = (days: { breakfast: boolean; lunch: boolean; dinner: boolean }[]) => ({
@@ -265,6 +269,10 @@ export class DatabaseSeeder extends Seeder {
       fundCode: 'CA815',
       days: ericDays,
       ...priced(ericDays),
+      status: 'pending',
+      checkedBy: diane,
+      checkedAt: new Date(),
+      history: [step('submitted', byFirstName('Eric')), step('checked', diane)],
     });
 
     // A finished trip with no advance, so Patrick claims his meals back afterwards.
@@ -294,6 +302,7 @@ export class DatabaseSeeder extends Seeder {
       fundCode: 'CA792',
       days: patrickDays,
       ...priced(patrickDays),
+      history: [step('submitted', byFirstName('Patrick'))],
     });
   }
 }

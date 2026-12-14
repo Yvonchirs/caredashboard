@@ -63,25 +63,71 @@ export function travelDecisionEmail(to: string, travellerName: string, approved:
 
 const EXPENSE_NOUN: Record<ExpenseKind, string> = { advance: 'travel advance', reimbursement: 'travel expense claim' };
 
-export function expenseRequestEmail(
+const capitalise = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`;
+
+/** To each expense controller when a request is submitted or resubmitted. */
+export function expenseCheckEmail(
   to: string,
   kind: ExpenseKind,
-  managerName: string,
+  controllerName: string,
   requesterName: string,
+  resubmitted: boolean,
   summary: string,
   link: string,
 ): MailMessage {
   const noun = EXPENSE_NOUN[kind];
   const { html, text } = layout(
-    `${noun[0].toUpperCase()}${noun.slice(1)} to approve`,
+    `${capitalise(noun)} to check`,
+    `Hi ${controllerName.split(' ')[0]}, ${requesterName} has ${resubmitted ? 'edited and resubmitted' : 'submitted'} a ${noun}: ${summary}. Please check it against the policy.`,
+    link,
+    'Check the request',
+    'Once checked it goes to the fund code manager. Any controller can check it; you can also send it back with a comment.',
+  );
+  return { to, subject: `${capitalise(noun)} from ${requesterName} to check`, text, html };
+}
+
+/** To the fund code manager once a controller has checked the request. */
+export function expenseRequestEmail(
+  to: string,
+  kind: ExpenseKind,
+  managerName: string,
+  requesterName: string,
+  controllerName: string,
+  summary: string,
+  link: string,
+): MailMessage {
+  const noun = EXPENSE_NOUN[kind];
+  const { html, text } = layout(
+    `${capitalise(noun)} to approve`,
     kind === 'advance'
-      ? `Hi ${managerName.split(' ')[0]}, ${requesterName} has asked for a travel advance charged to a fund code you manage: ${summary}.`
-      : `Hi ${managerName.split(' ')[0]}, ${requesterName} has claimed travel expenses, to be reimbursed from a fund code you manage: ${summary}.`,
+      ? `Hi ${managerName.split(' ')[0]}, ${requesterName} has asked for a travel advance charged to a fund code you manage: ${summary}. ${controllerName} has checked it against the policy.`
+      : `Hi ${managerName.split(' ')[0]}, ${requesterName} has claimed travel expenses, to be reimbursed from a fund code you manage: ${summary}. ${controllerName} has checked it against the policy.`,
     link,
     'Review the request',
-    'You can approve or reject it from the request page.',
+    'You can approve it, reject it or send it back for changes from the request page.',
   );
   return { to, subject: `${requesterName} submitted a ${noun}`, text, html };
+}
+
+/** To the requester when a controller or the fund code manager sends the request back. */
+export function expenseReturnedEmail(
+  to: string,
+  kind: ExpenseKind,
+  requesterName: string,
+  byName: string,
+  comment: string,
+  summary: string,
+  link: string,
+): MailMessage {
+  const noun = EXPENSE_NOUN[kind];
+  const { html, text } = layout(
+    `${capitalise(noun)} sent back`,
+    `Hi ${requesterName.split(' ')[0]}, ${byName} has sent your ${noun} back for changes: ${summary}. Their comment: “${comment}”`,
+    link,
+    'Edit the request',
+    'Edit the meals and resubmit it, or cancel it.',
+  );
+  return { to, subject: `Your ${noun} was sent back for changes`, text, html };
 }
 
 export function expenseDecisionEmail(
@@ -96,7 +142,7 @@ export function expenseDecisionEmail(
   const noun = EXPENSE_NOUN[kind];
   const verb = approved ? 'approved' : 'rejected';
   const { html, text } = layout(
-    `${noun[0].toUpperCase()}${noun.slice(1)} ${verb}`,
+    `${capitalise(noun)} ${verb}`,
     `Hi ${requesterName.split(' ')[0]}, ${approverName} has ${verb} your ${noun}: ${summary}.`,
     link,
     'View the request',

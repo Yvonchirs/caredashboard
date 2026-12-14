@@ -20,6 +20,8 @@ import {
   ExpenseDecisionDto,
   ExpenseDraftDto,
   ExpenseRequestDto,
+  ExpenseReturnDto,
+  UpdateExpenseDaysDto,
   CreateExpenseRequestDto,
   DraftQueryDto,
   FundCodeDto,
@@ -120,6 +122,14 @@ export class ExpenseRequestsController {
     return this.expenses.toApprove(user);
   }
 
+  @Get('checks')
+  @ApiOperation({ summary: 'Requests waiting for a controller, and those the signed-in controller has checked, newest first' })
+  @ApiOkResponse({ type: [ExpenseRequestDto] })
+  @ApiForbiddenResponse({ description: 'Not an expense controller' })
+  checks(@CurrentUser() user: User) {
+    return this.expenses.toCheck(user);
+  }
+
   @Get('draft')
   @ApiOperation({ summary: 'Prepare a new expense request for an approved trip: its days, the meal rates, its kind and who would approve' })
   @ApiOkResponse({ type: ExpenseDraftDto })
@@ -139,7 +149,7 @@ export class ExpenseRequestsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'One expense request (its requester, fund code manager or an admin)' })
+  @ApiOperation({ summary: 'One expense request (its requester, fund code manager, a controller or an admin)' })
   @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse()
   @ApiNotFoundResponse()
@@ -148,7 +158,7 @@ export class ExpenseRequestsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Ask for meal money on an approved trip: an advance before or during it, a reimbursement claim once it is over. It goes to the trip's fund code manager." })
+  @ApiOperation({ summary: "Ask for meal money on an approved trip: an advance before or during it, a reimbursement claim once it is over. A controller checks it, then the trip's fund code manager approves it." })
   @ApiCreatedResponse({ type: ExpenseRequestDto })
   @ApiBadRequestResponse({ description: 'Trip not approved, no fund code manager, no meals ticked or rates not set' })
   @ApiConflictResponse({ description: 'The trip already has a pending or approved advance or claim' })
@@ -156,9 +166,38 @@ export class ExpenseRequestsController {
     return this.expenses.create(user, dto);
   }
 
+  @Patch(':id')
+  @ApiOperation({ summary: 'Edit the meals of a request that was sent back and resubmit it to the controllers (its requester only)' })
+  @ApiOkResponse({ type: ExpenseRequestDto })
+  @ApiForbiddenResponse({ description: 'Not the requester' })
+  @ApiBadRequestResponse({ description: 'Not sent back, no meals ticked or a date outside the trip' })
+  update(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateExpenseDaysDto) {
+    return this.expenses.resubmit(user, id, dto);
+  }
+
+  @Post(':id/check')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Confirm the request matches the policy and send it to the fund code manager (expense controllers only)' })
+  @ApiOkResponse({ type: ExpenseRequestDto })
+  @ApiForbiddenResponse({ description: 'Not an expense controller, or your own request' })
+  @ApiBadRequestResponse({ description: 'Not waiting for a check' })
+  check(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: ExpenseDecisionDto) {
+    return this.expenses.check(user, id, dto.comment);
+  }
+
+  @Post(':id/send-back')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send the request back to the requester to edit, with a comment (a controller while checking, or the fund code manager while pending)' })
+  @ApiOkResponse({ type: ExpenseRequestDto })
+  @ApiForbiddenResponse({ description: 'Not allowed to send it back at this step' })
+  @ApiBadRequestResponse({ description: 'Already decided' })
+  sendBack(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number, @Body() dto: ExpenseReturnDto) {
+    return this.expenses.sendBack(user, id, dto.comment);
+  }
+
   @Post(':id/approve')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Approve a pending request (the fund code manager only)' })
+  @ApiOperation({ summary: 'Approve a checked request (the fund code manager only)' })
   @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse({ description: 'Not the fund code manager' })
   @ApiBadRequestResponse({ description: 'No longer pending' })
@@ -168,7 +207,7 @@ export class ExpenseRequestsController {
 
   @Post(':id/reject')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Reject a pending request (the fund code manager only)' })
+  @ApiOperation({ summary: 'Reject a checked request (the fund code manager only)' })
   @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse({ description: 'Not the fund code manager' })
   @ApiBadRequestResponse({ description: 'No longer pending' })
@@ -178,10 +217,10 @@ export class ExpenseRequestsController {
 
   @Post(':id/cancel')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Withdraw a pending request (its requester only)' })
+  @ApiOperation({ summary: 'Withdraw a request that is not decided yet (its requester only)' })
   @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse({ description: 'Not the requester' })
-  @ApiBadRequestResponse({ description: 'No longer pending' })
+  @ApiBadRequestResponse({ description: 'Already decided' })
   cancel(@CurrentUser() user: User, @Param('id', ParseIntPipe) id: number) {
     return this.expenses.cancel(user, id);
   }

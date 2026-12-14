@@ -3,18 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccountingTable } from "@/components/accounting-table";
 import { PrintButton } from "@/components/print-button";
-import { Alert, PageHeader } from "@/components/ui";
+import { Alert, buttonStyles, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatRwf } from "@/lib/money";
 import { requireUser } from "@/lib/session";
 import type { ExpenseRequest } from "@/lib/types";
-import {
-  formatTimestamp,
-  formatTripDates,
-  TravelStatusBadge,
-} from "../../travel/travel-ui";
+import { formatTimestamp, formatTripDates } from "../../travel/travel-ui";
+import { ExpenseHistory, ExpenseStatusBadge } from "../expense-ui";
 import { countMeals, MealSummary } from "../meal-grid";
-import { ExpenseDecisionForm, CancelExpenseButton } from "./expense-actions";
+import { CancelExpenseButton, ExpenseReviewForm } from "./expense-actions";
 import { PrintableExpense } from "./printable-expense";
 
 export const metadata: Metadata = { title: "Expense request" };
@@ -24,32 +21,24 @@ async function loadRequest(id: string) {
   try {
     return await api<ExpenseRequest>(`/expense-requests/${id}`);
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      (error.status === 403 || error.status === 404)
-    )
-      notFound();
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) notFound();
     throw error;
   }
 }
 
-export default async function ExpenseRequestPage({
-  params,
-  searchParams,
-}: PageProps<"/expenses/[id]">) {
-  const [user, { id }, query] = await Promise.all([
-    requireUser(),
-    params,
-    searchParams,
-  ]);
+export default async function ExpenseRequestPage({ params, searchParams }: PageProps<"/expenses/[id]">) {
+  const [user, { id }, query] = await Promise.all([requireUser(), params, searchParams]);
   const request = await loadRequest(id);
   const { travel } = request;
-  const pending = request.status === "pending";
+  const { status } = request;
   const isRequester = request.requester.id === user.id;
   const isApprover = request.approver.id === user.id;
+  const canCheck = status === "checking" && user.isExpenseController && !isRequester && !isApprover;
+  const canCancel = isRequester && (status === "checking" || status === "pending" || status === "returned");
+  const lastReturn = status === "returned" ? request.history.findLast(({ action }) => action === "returned") : undefined;
+  const decided = status === "approved" || status === "rejected";
   const meals = countMeals(request.days);
-  const canSeeTrip =
-    isRequester || user.role === "admin" || travel.approver.id === user.id;
+  const canSeeTrip = isRequester || user.role === "admin" || travel.approver.id === user.id;
 
   return (
     <>
@@ -61,17 +50,26 @@ export default async function ExpenseRequestPage({
           actions={
             <div className="flex flex-wrap items-start gap-2">
               <PrintButton />
-              {isRequester && pending && (
-                <CancelExpenseButton id={request.id} />
-              )}
+              {canCancel && <CancelExpenseButton id={request.id} />}
             </div>
           }
         />
 
-        {query.submitted && pending && (
-          <Alert tone="success">
-            Request sent. {request.approver.name} has been asked to approve it.
-          </Alert>
+        {query.submitted && status === "checking" && (
+          <Alert tone="success">Request sent. An expense controller will check it, then {request.approver.name} approves it.</Alert>
+        )}
+        {lastReturn && (
+          <div className="flex flex-wrap items-start justify-between gap-4 border-l-4 border-navy bg-surface p-5">
+            <div className="space-y-1 text-sm">
+              <p className="font-bold">Sent back for changes by {lastReturn.by.name}</p>
+              <p className="whitespace-pre-line">{lastReturn.comment}</p>
+            </div>
+            {isRequester && (
+              <Link href={`/expenses/${request.id}/edit`} className={buttonStyles({ variant: "navy" })}>
+                Edit and resubmit
+              </Link>
+            )}
+          </div>
         )}
 
         <section aria-labelledby="codes-heading" className="space-y-3">
@@ -80,10 +78,7 @@ export default async function ExpenseRequestPage({
           </h2>
           <AccountingTable request={travel} />
           {canSeeTrip && (
-            <Link
-              href={`/travel/${travel.id}`}
-              className="inline-block text-sm font-bold underline"
-            >
+            <Link href={`/travel/${travel.id}`} className="inline-block text-sm font-bold underline">
               View travel request #{travel.id}
             </Link>
           )}
@@ -97,57 +92,54 @@ export default async function ExpenseRequestPage({
               </h2>
               <MealSummary days={request.days} rates={request.rates} />
               <p className="text-sm text-ink-muted">
-                {meals} meal{meals === 1 ? "" : "s"} for a total of{" "}
-                <span className="font-bold text-ink">
-                  {formatRwf(request.total)}
-                </span>
-                , at the rates in force when the request was sent.
+                {meals} meal{meals === 1 ? "" : "s"} for a total of <span className="font-bold text-ink">{formatRwf(request.total)}</span>,
+                at the rates in force when the request was sent.
               </p>
             </section>
           </div>
 
-          <aside
-            aria-labelledby="approval-heading"
-            className="space-y-4 border-t-4 border-brand bg-surface p-5 sm:p-7"
-          >
+          <aside aria-labelledby="approval-heading" className="space-y-5 border-t-4 border-brand bg-surface p-5 sm:p-7">
             <div className="flex items-center justify-between gap-3">
               <h2 id="approval-heading" className="font-headline text-2xl">
                 Approval
               </h2>
-              <TravelStatusBadge status={request.status} />
+              <ExpenseStatusBadge status={status} />
             </div>
-            <p className="text-sm text-ink-muted">
-              {pending
-                ? "Waiting for "
-                : request.status === "cancelled"
-                  ? "Was waiting for "
-                  : "Decided by "}
-              <span className="font-bold text-ink">
-                {request.approver.name}
-              </span>
-              , manager of fund code{" "}
-              <span className="font-mono">{request.fundCode}</span>
-              {request.decidedAt &&
-                ` on ${formatTimestamp(request.decidedAt).day}`}
-              .
-            </p>
-            <p className="text-sm text-ink-muted">
-              Requested by{" "}
-              <span className="font-bold text-ink">
-                {request.requester.name}
-              </span>{" "}
-              on {formatTimestamp(request.createdAt).day}.
-            </p>
-            {request.decisionComment && (
-              <blockquote className="border-l-4 border-line-strong pl-3 text-sm whitespace-pre-line">
-                {request.decisionComment}
-              </blockquote>
-            )}
-            {isApprover && pending && (
-              <ExpenseDecisionForm
-                id={request.id}
-                requester={request.requester.name}
-              />
+            <ol className="space-y-3 text-sm">
+              <li>
+                <p className="text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">1. Policy check</p>
+                <p className="text-ink-muted">
+                  {request.checkedBy ? (
+                    <>
+                      Checked by <span className="font-bold text-ink">{request.checkedBy.name}</span>
+                      {request.checkedAt && ` on ${formatTimestamp(request.checkedAt).day}`}.
+                    </>
+                  ) : status === "checking" ? (
+                    "Waiting for any expense controller."
+                  ) : status === "returned" ? (
+                    `Checked again once ${request.requester.name.split(" ")[0]} resubmits it.`
+                  ) : (
+                    "Not checked."
+                  )}
+                </p>
+              </li>
+              <li>
+                <p className="text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">2. Fund code manager</p>
+                <p className="text-ink-muted">
+                  {decided ? "Decided by " : status === "pending" ? "Waiting for " : ""}
+                  <span className="font-bold text-ink">{request.approver.name}</span>, manager of fund code{" "}
+                  <span className="font-mono">{request.fundCode}</span>
+                  {decided && request.decidedAt && ` on ${formatTimestamp(request.decidedAt).day}`}.
+                </p>
+              </li>
+            </ol>
+            {canCheck && <ExpenseReviewForm id={request.id} requester={request.requester.name} role="controller" />}
+            {isApprover && status === "pending" && <ExpenseReviewForm id={request.id} requester={request.requester.name} role="approver" />}
+            {request.history.length > 0 && (
+              <div className="space-y-3 border-t border-line pt-4">
+                <h3 className="font-headline text-xl">History</h3>
+                <ExpenseHistory events={request.history} />
+              </div>
             )}
           </aside>
         </div>

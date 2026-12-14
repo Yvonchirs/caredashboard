@@ -19,6 +19,8 @@ export const UserSchema = defineEntity({
     canPostNotices: p.boolean().default(false),
     /** Lets staff see who is working where (names, not just counts); admins always can. */
     canSeeWorkStatus: p.boolean().default(false),
+    /** Checks expense requests against the policy before the fund code manager approves them. */
+    isExpenseController: p.boolean().default(false),
     /** SHA-256 of the emailed set/reset-password token; the token itself is never stored. */
     resetTokenHash: p.string().nullable().hidden(),
     resetTokenExpiresAt: p.datetime().nullable().hidden(),

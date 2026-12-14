@@ -7,38 +7,42 @@ import { cn } from "@/lib/cn";
 import { formatRwf } from "@/lib/money";
 import { requireUser } from "@/lib/session";
 import { EXPENSE_KIND_LABEL, type ExpenseRequest } from "@/lib/types";
-import { formatTimestamp, formatTripDates, TravelStatusBadge } from "../travel/travel-ui";
+import { formatTimestamp, formatTripDates } from "../travel/travel-ui";
+import { ExpenseStatusBadge } from "./expense-ui";
 
 export const metadata: Metadata = { title: "Expenses" };
 
-type Tab = "mine" | "approvals" | "all";
+type Tab = "mine" | "checks" | "approvals" | "all";
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const user = await requireUser();
   const isAdmin = user.role === "admin";
-  const [mine, approvals, all] = await Promise.all([
+  const [mine, checks, approvals, all] = await Promise.all([
     api<ExpenseRequest[]>("/expense-requests/mine"),
+    user.isExpenseController ? api<ExpenseRequest[]>("/expense-requests/checks") : Promise.resolve([]),
     api<ExpenseRequest[]>("/expense-requests/approvals"),
     isAdmin ? api<ExpenseRequest[]>("/expense-requests") : Promise.resolve([]),
   ]);
+  const toCheck = checks.filter((request) => request.status === "checking").length;
   const waiting = approvals.filter((request) => request.status === "pending").length;
 
   const tabs: { id: Tab; label: string; count?: number; show: boolean }[] = [
     { id: "mine", label: "My requests", show: true },
+    { id: "checks", label: "To check", count: toCheck, show: user.isExpenseController },
     { id: "approvals", label: "To approve", count: waiting, show: approvals.length > 0 },
     { id: "all", label: "All requests", show: isAdmin },
   ];
   const visible = tabs.filter((tab) => tab.show);
   const params = await searchParams;
-  const tab = visible.find((t) => t.id === params.tab)?.id ?? (waiting > 0 ? "approvals" : "mine");
-  const requests = { mine, approvals, all }[tab];
+  const tab = visible.find((t) => t.id === params.tab)?.id ?? (toCheck > 0 ? "checks" : waiting > 0 ? "approvals" : "mine");
+  const requests = { mine, checks, approvals, all }[tab];
 
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Travel expenses"
         title="Expenses"
-        description="Meal money for approved trips: an advance before or during the trip, or a reimbursement claim once it is over. The manager of the trip's fund code approves it."
+        description="Meal money for approved trips: an advance before or during the trip, or a reimbursement claim once it is over. An expense controller checks it against the policy, then the manager of the trip's fund code approves it."
       />
 
       {visible.length > 1 && (
@@ -99,7 +103,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                       <p className="text-xs text-ink-subtle">{created.time}</p>
                     </td>
                     <td className="px-5 py-4">
-                      <TravelStatusBadge status={request.status} />
+                      <ExpenseStatusBadge status={request.status} />
                       {decided && <p className="mt-1.5 text-xs text-ink-muted tabular">on {decided.day}</p>}
                     </td>
                     <td className="px-5 py-4">{EXPENSE_KIND_LABEL[request.kind]}</td>

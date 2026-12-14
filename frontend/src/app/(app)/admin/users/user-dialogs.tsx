@@ -54,6 +54,7 @@ function UserFields({ user, projects, staff, isSelf }: { user?: User; projects: 
   const [role, setRole] = useState(user?.role ?? "staff");
   const [canPostNotices, setCanPostNotices] = useState(user?.role === "staff" && user.canPostNotices);
   const [canSeeWorkStatus, setCanSeeWorkStatus] = useState(user?.role === "staff" && user.canSeeWorkStatus);
+  const [isExpenseController, setIsExpenseController] = useState(user?.isExpenseController ?? false);
   const assigned = new Set(user?.projects.map((p) => p.id));
 
   return (
@@ -156,6 +157,22 @@ function UserFields({ user, projects, staff, isSelf }: { user?: User; projects: 
           <span className="block font-bold">On the access list to see who is working where</span>
           <span className="block text-xs text-ink-subtle">
             {role === "admin" ? "Admins can always see it." : "Shows names under the office, home, field and leave counts on the board."}
+          </span>
+        </span>
+      </label>
+
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-line px-3 py-3 text-sm">
+        <input
+          type="checkbox"
+          name="isExpenseController"
+          checked={isExpenseController}
+          onChange={(event) => setIsExpenseController(event.target.checked)}
+          className="mt-0.5 size-4 accent-brand"
+        />
+        <span>
+          <span className="block font-bold">Expense controller</span>
+          <span className="block text-xs text-ink-subtle">
+            Checks advances and reimbursement claims against the policy before the fund code manager approves them.
           </span>
         </span>
       </label>
