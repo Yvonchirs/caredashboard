@@ -3,6 +3,7 @@ import { defineConfig } from '@mikro-orm/sqlite';
 import {
   Activity,
   ExpenseRequest,
+  FundCode,
   MealRate,
   Notice,
   Photo,
@@ -15,7 +16,7 @@ import {
 
 export default defineConfig({
   dbName: process.env.DB_NAME ?? 'care-dashboard.sqlite3',
-  entities: [User, Project, Activity, Photo, Notice, WorkStatus, TravelRequest, TravelSignOff, MealRate, ExpenseRequest],
+  entities: [User, Project, Activity, Photo, Notice, WorkStatus, TravelRequest, TravelSignOff, MealRate, ExpenseRequest, FundCode],
   extensions: [SeedManager],
   debug: process.env.ORM_DEBUG === 'true',
 });

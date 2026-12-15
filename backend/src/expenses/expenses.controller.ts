@@ -69,28 +69,30 @@ export class FundCodesController {
   constructor(private readonly expenses: ExpensesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Every project code (used as the fund code) and who approves expenses charged to it (admins only)' })
+  @ApiOperation({ summary: 'Every project code, then the typed-in fund codes, and who approves expenses charged to each (admins only)' })
   @ApiOkResponse({ type: [FundCodeDto] })
   findAll() {
     return this.expenses.fundCodes();
   }
 
-  @Put(':projectId/manager')
-  @ApiOperation({ summary: "Assign or change the manager of a project's fund code (admins only). Pending expense requests keep their approver." })
+  @Put()
+  @ApiOperation({
+    summary: 'Assign or change the manager of a fund code (admins only). Pending expense requests keep their approver.',
+    description: 'The code can be a project code or any other code typed in by the admin.',
+  })
   @ApiOkResponse({ type: FundCodeDto })
-  @ApiBadRequestResponse({ description: 'The manager is not an active user' })
-  @ApiNotFoundResponse({ description: 'Project not found' })
-  assign(@Param('projectId', ParseIntPipe) projectId: number, @Body() dto: AssignFundManagerDto) {
-    return this.expenses.assignFundManager(projectId, dto);
+  @ApiBadRequestResponse({ description: 'Invalid code, or the manager is not an active user' })
+  assign(@Body() dto: AssignFundManagerDto) {
+    return this.expenses.assignFundManager(dto);
   }
 
-  @Delete(':projectId/manager')
+  @Delete(':code/manager')
   @HttpCode(204)
-  @ApiOperation({ summary: "Remove the manager from a project's fund code (admins only). Existing expense requests are kept." })
+  @ApiOperation({ summary: 'Remove the manager from a fund code (admins only). Existing expense requests are kept.' })
   @ApiNoContentResponse()
-  @ApiNotFoundResponse({ description: 'Project not found' })
-  unassign(@Param('projectId', ParseIntPipe) projectId: number) {
-    return this.expenses.removeFundManager(projectId);
+  @ApiNotFoundResponse({ description: 'The fund code has no manager' })
+  unassign(@Param('code') code: string) {
+    return this.expenses.removeFundManager(code);
   }
 }
 

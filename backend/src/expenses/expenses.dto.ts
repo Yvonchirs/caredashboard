@@ -30,16 +30,23 @@ export class MealRatesDto {
 }
 
 export class FundCodeDto {
-  @ApiProperty() projectId: number;
-  @ApiProperty({ example: 'CA792', description: 'The project code, used as the fund code on travel requests' }) code: string;
-  @ApiProperty({ example: 'SERVE PROJECT' }) name: string;
-  @ApiProperty() isActive: boolean;
+  @ApiProperty({ example: 'CA792', description: 'The fund code written on travel requests: a project code, or one typed in by an admin' }) code: string;
+  @ApiProperty({ type: Number, nullable: true, description: 'The project, when the fund code is a project code' }) projectId: number | null;
+  @ApiProperty({ type: String, nullable: true, example: 'SERVE PROJECT', description: 'Project name, null for a typed-in code' }) name: string | null;
+  @ApiProperty({ description: 'False when the project is archived' }) isActive: boolean;
   @ApiProperty({ type: StaffRefDto, nullable: true, description: 'Approves expense requests charged to this fund code' })
   manager: StaffRefDto | null;
 }
 
 export class AssignFundManagerDto {
-  @ApiProperty({ example: 2, description: 'User who approves expense requests charged to this project code' })
+  @ApiProperty({ example: 'CA792', description: 'A project code, or any other fund code; matched upper-case without spaces' })
+  @IsString()
+  @MinLength(1, { message: 'Choose or type a fund code' })
+  @MaxLength(40)
+  @Matches(/^[A-Za-z0-9 ._/-]+$/, { message: 'A fund code can only contain letters, numbers, spaces and . _ / -' })
+  code: string;
+
+  @ApiProperty({ example: 2, description: 'User who approves expense requests charged to this fund code' })
   @IsInt()
   managerId: number;
 }

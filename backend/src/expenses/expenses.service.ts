@@ -4,9 +4,10 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { ConfigService } from '@nestjs/config';
 import { addDays, daysBetween } from '../common/date.util.js';
 import { searchConditions } from '../common/search.js';
-import { serializeExpenseRequest, serializeFundCode, serializeStaffRef, serializeTravelRequest } from '../common/serializers.js';
+import { serializeExpenseRequest, serializeFundCode, serializeOtherFundCode, serializeStaffRef, serializeTravelRequest } from '../common/serializers.js';
 import {
   ExpenseRequest,
+  FundCode,
   MEALS,
   type ExpenseAction,
   type ExpenseDay,
@@ -73,29 +74,45 @@ export class ExpensesService {
 
   // Fund codes
 
-  /** Every project code (the fund codes) with the manager who approves expenses charged to it. */
+  /** Every project code, then the typed-in codes, with the manager who approves expenses charged to each. */
   async fundCodes() {
     const projects = await this.em.find(Project, {}, { populate: ['fundManager'], orderBy: { isActive: 'desc', code: 'asc' } });
-    return projects.map(serializeFundCode);
+    const others = await this.em.find(FundCode, {}, { populate: ['manager'], orderBy: { code: 'asc' } });
+    return [...projects.map(serializeFundCode), ...others.map(serializeOtherFundCode)];
   }
 
-  async assignFundManager(projectId: number, dto: AssignFundManagerDto) {
-    const project = await this.loadProject(projectId);
-    project.fundManager = await this.loadManager(dto.managerId);
+  /** A project code keeps its manager on the project; any other code is stored on its own. */
+  async assignFundManager(dto: AssignFundManagerDto) {
+    const code = normalizeFundCode(dto.code);
+    const manager = await this.loadManager(dto.managerId);
+    const project = await this.findProjectByCode(code);
+    if (project) {
+      project.fundManager = manager;
+      await this.em.flush();
+      return serializeFundCode(project);
+    }
+    const fundCode = (await this.em.findOne(FundCode, { code })) ?? this.em.create(FundCode, { code, manager });
+    fundCode.manager = manager;
     await this.em.flush();
-    return serializeFundCode(project);
+    return serializeOtherFundCode(fundCode);
   }
 
-  async removeFundManager(projectId: number) {
-    const project = await this.loadProject(projectId);
-    project.fundManager = null;
+  async removeFundManager(rawCode: string) {
+    const code = normalizeFundCode(rawCode);
+    const project = await this.findProjectByCode(code);
+    if (project?.fundManager) {
+      project.fundManager = null;
+    } else {
+      const fundCode = await this.em.findOne(FundCode, { code });
+      if (!fundCode) throw new NotFoundException(`Fund code ${code} has no manager`);
+      this.em.remove(fundCode);
+    }
     await this.em.flush();
   }
 
-  private async loadProject(id: number) {
-    const project = await this.em.findOne(Project, id, { populate: ['fundManager'] });
-    if (!project) throw new NotFoundException('Project not found');
-    return project;
+  private async findProjectByCode(code: string) {
+    const projects = await this.em.find(Project, {}, { populate: ['fundManager'] });
+    return projects.find((project) => normalizeFundCode(project.code) === code) ?? null;
   }
 
   // Expense requests: an advance before or during the trip, a reimbursement claim once it is over.
@@ -366,8 +383,8 @@ export class ExpensesService {
   private async findApprover(user: User, travel: TravelRequest): Promise<{ approver: User | null; blocker: string | null }> {
     if (!travel.fundCode) return { approver: null, blocker: 'This trip has no fund code, so there is nobody to approve the request.' };
     const code = normalizeFundCode(travel.fundCode);
-    const projects = await this.em.find(Project, { fundManager: { $ne: null } }, { populate: ['fundManager'] });
-    const manager = projects.find((project) => normalizeFundCode(project.code) === code)?.fundManager;
+    const project = await this.findProjectByCode(code);
+    const manager = project?.fundManager ?? (await this.em.findOne(FundCode, { code }, { populate: ['manager'] }))?.manager;
     if (!manager || !manager.isActive) {
       return { approver: null, blocker: `Nobody manages fund code ${code} yet. Ask an administrator to assign its manager under Expense settings.` };
     }

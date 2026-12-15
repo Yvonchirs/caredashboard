@@ -1,5 +1,6 @@
 export * from './activity.entity.js';
 export * from './expense-request.entity.js';
+export * from './fund-code.entity.js';
 export * from './meal-rate.entity.js';
 export * from './notice.entity.js';
 export * from './photo.entity.js';

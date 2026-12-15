@@ -207,8 +207,8 @@ export type Meal = (typeof MEALS)[number]["key"];
 /** RWF per meal. */
 export type MealRates = Record<Meal, number>;
 
-/** A project code, which is also the fund code on travel requests, with who approves expenses charged to it. */
-export type FundCode = { projectId: number; code: string; name: string; isActive: boolean; manager: StaffRef | null };
+/** A fund code (a project code, or one typed in by an admin, with no project) and who approves expenses charged to it. */
+export type FundCode = { code: string; projectId: number | null; name: string | null; isActive: boolean; manager: StaffRef | null };
 
 export type ExpenseDay = { date: string } & Record<Meal, boolean>;
 

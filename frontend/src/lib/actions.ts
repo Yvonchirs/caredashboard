@@ -428,10 +428,10 @@ export async function saveMealRates(_state: FormState, formData: FormData): Prom
 }
 
 export async function assignFundManager(_state: FormState, formData: FormData): Promise<FormState> {
-  const projectId = Number(text(formData, "projectId"));
-  if (!projectId) return { error: "Choose a project code." };
+  const code = text(formData, "code");
+  if (!code) return { error: "Choose or type a fund code." };
   try {
-    await api(`/fund-codes/${projectId}/manager`, { method: "PUT", body: { managerId: Number(text(formData, "managerId")) } });
+    await api("/fund-codes", { method: "PUT", body: { code, managerId: Number(text(formData, "managerId")) } });
   } catch (error) {
     return { error: errorMessage(error) };
   }
@@ -439,9 +439,9 @@ export async function assignFundManager(_state: FormState, formData: FormData): 
   return { success: "Manager assigned." };
 }
 
-export async function removeFundManager(projectId: number): Promise<FormState> {
+export async function removeFundManager(code: string): Promise<FormState> {
   try {
-    await api(`/fund-codes/${projectId}/manager`, { method: "DELETE" });
+    await api(`/fund-codes/${encodeURIComponent(code)}/manager`, { method: "DELETE" });
   } catch (error) {
     return { error: errorMessage(error) };
   }

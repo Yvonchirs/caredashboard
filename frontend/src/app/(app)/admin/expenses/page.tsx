@@ -47,8 +47,8 @@ export default async function ExpenseSettingsPage() {
               Fund code managers
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
-              The fund code on a travel request is a project code. An advance or reimbursement claim goes to the manager assigned to it, who may be
-              different from the traveller&apos;s line manager.
+              An advance or reimbursement claim goes to the manager of the fund code on the travel request, who may be different from the
+              traveller&apos;s line manager. Choose a project code, or type any other fund code.
             </p>
           </div>
           <AssignFundManagerButton fundCodes={fundCodes} staff={staff} />
@@ -58,18 +58,18 @@ export default async function ExpenseSettingsPage() {
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="border-b border-line bg-ink-50 text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">
               <tr>
-                <th scope="col" className="px-5 py-3">Project code (fund code)</th>
+                <th scope="col" className="px-5 py-3">Fund code</th>
                 <th scope="col" className="px-5 py-3">Manager</th>
                 <th scope="col" className="px-5 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {managed.map((fundCode) => (
-                <tr key={fundCode.projectId}>
+                <tr key={fundCode.code}>
                   <td className="px-5 py-3.5">
                     <p className="font-mono font-bold">{fundCode.code}</p>
                     <p className="text-xs text-ink-subtle">
-                      {fundCode.name}
+                      {fundCode.name ?? "Not a project code"}
                       {!fundCode.isActive && " · archived project"}
                     </p>
                   </td>

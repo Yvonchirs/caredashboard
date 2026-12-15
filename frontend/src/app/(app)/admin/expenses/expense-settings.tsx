@@ -76,7 +76,7 @@ export function FundCodeActions({ fundCode, staff }: { fundCode: FundCode; staff
                   `Remove ${fundCode.manager?.name ?? "the manager"} from ${fundCode.code}? Requests already sent keep their approver.`,
                 )
               ) {
-                setResult(await removeFundManager(fundCode.projectId));
+                setResult(await removeFundManager(fundCode.code));
               }
             })
           }
@@ -93,9 +93,12 @@ export function FundCodeActions({ fundCode, staff }: { fundCode: FundCode; staff
   );
 }
 
-const codeLabel = ({ code, name, isActive }: FundCode) => `${code} · ${name}${isActive ? "" : " (archived)"}`;
+const codeLabel = ({ code, name, isActive }: FundCode) => `${code}${name ? ` · ${name}` : ""}${isActive ? "" : " (archived)"}`;
 
-/** Choose a project code from the list (or keep `fixed`) and its manager. */
+/** Select value that reveals a box for typing a code that isn't in the list. */
+const OTHER = "__other__";
+
+/** Choose a fund code from the list or type another (or keep `fixed`), and its manager. */
 function FundManagerForm({
   fundCodes,
   fixed,
@@ -116,43 +119,59 @@ function FundManagerForm({
   }, undefined);
   const unassigned = fundCodes.filter((fundCode) => !fundCode.manager);
   const assigned = fundCodes.filter((fundCode) => fundCode.manager);
+  const [choice, setChoice] = useState("");
 
   return (
     <form action={formAction} className="space-y-5">
       {state?.error && <Alert tone="error">{state.error}</Alert>}
       {fixed ? (
         <>
-          <input type="hidden" name="projectId" value={fixed.projectId} />
+          <input type="hidden" name="code" value={fixed.code} />
           <p className="text-sm">
-            Fund code <span className="font-mono font-bold">{fixed.code}</span> · {fixed.name}
+            Fund code <span className="font-mono font-bold">{fixed.code}</span>
+            {fixed.name && ` · ${fixed.name}`}
           </p>
         </>
       ) : (
-        <Field label="Project code" htmlFor="projectId" hint="The project code is the fund code written on travel requests">
-          <Select id="projectId" name="projectId" required defaultValue="">
-            <option value="" disabled>
-              Choose a project code
-            </option>
-            {unassigned.length > 0 && (
-              <optgroup label="No manager yet">
-                {unassigned.map((fundCode) => (
-                  <option key={fundCode.projectId} value={fundCode.projectId}>
-                    {codeLabel(fundCode)}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {assigned.length > 0 && (
-              <optgroup label="Already managed (choosing one replaces its manager)">
-                {assigned.map((fundCode) => (
-                  <option key={fundCode.projectId} value={fundCode.projectId}>
-                    {codeLabel(fundCode)} – {fundCode.manager!.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </Select>
-        </Field>
+        <>
+          <Field label="Fund code" htmlFor="fund-code-choice" hint="The fund code written on travel requests, usually a project code">
+            <Select
+              id="fund-code-choice"
+              name={choice === OTHER ? undefined : "code"}
+              required
+              value={choice}
+              onChange={(event) => setChoice(event.target.value)}
+            >
+              <option value="" disabled>
+                Choose a fund code
+              </option>
+              {unassigned.length > 0 && (
+                <optgroup label="No manager yet">
+                  {unassigned.map((fundCode) => (
+                    <option key={fundCode.code} value={fundCode.code}>
+                      {codeLabel(fundCode)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {assigned.length > 0 && (
+                <optgroup label="Already managed (choosing one replaces its manager)">
+                  {assigned.map((fundCode) => (
+                    <option key={fundCode.code} value={fundCode.code}>
+                      {codeLabel(fundCode)} – {fundCode.manager!.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <option value={OTHER}>Not in the list: type a fund code…</option>
+            </Select>
+          </Field>
+          {choice === OTHER && (
+            <Field label="Type the fund code" htmlFor="code" hint="Exactly as travellers write it on travel requests, e.g. CA815">
+              <Input id="code" name="code" required maxLength={40} autoFocus className="font-mono uppercase" />
+            </Field>
+          )}
+        </>
       )}
       <Field label="Manager" htmlFor="managerId" hint="Approves advances and reimbursement claims charged to this fund code">
         <Select id="managerId" name="managerId" required defaultValue={fixed?.manager?.id ?? ""}>
