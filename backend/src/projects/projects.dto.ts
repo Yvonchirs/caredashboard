@@ -12,11 +12,6 @@ export class ProjectDto {
   @ApiProperty() createdAt: Date;
 }
 
-export class ProjectCodeDto {
-  @ApiProperty({ example: 'CA792' }) code: string;
-  @ApiProperty({ example: 'SERVE PROJECT' }) name: string;
-}
-
 export class CreateProjectDto {
   @ApiProperty({ example: 'Women Economic Empowerment' })
   @IsString()

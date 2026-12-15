@@ -133,12 +133,19 @@ export class ExpenseRequestsController {
   }
 
   @Get('draft')
-  @ApiOperation({ summary: 'Prepare a new expense request for an approved trip: its days, the meal rates, its kind and who would approve' })
+  @ApiOperation({ summary: 'Prepare a new expense request for an approved trip: its days, the meal rates, its kind, and why it cannot be sent, if so' })
   @ApiOkResponse({ type: ExpenseDraftDto })
   @ApiNotFoundResponse({ description: 'Not your trip' })
   @ApiBadRequestResponse({ description: 'The trip is not approved' })
   draft(@CurrentUser() user: User, @Query() query: DraftQueryDto) {
     return this.expenses.draft(user, query.travelId);
+  }
+
+  @Get('fund-codes')
+  @ApiOperation({ summary: 'Fund codes the signed-in user can charge an expense request to, with the manager who would approve it' })
+  @ApiOkResponse({ type: [FundCodeDto] })
+  fundCodes(@CurrentUser() user: User) {
+    return this.expenses.selectableFundCodes(user);
   }
 
   @Get()
@@ -177,16 +184,16 @@ export class ExpenseRequestsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Ask for meal money on an approved trip: an advance before it starts, a reimbursement claim once its arrival and departure are signed. A controller checks it, then the trip's fund code manager approves it." })
+  @ApiOperation({ summary: "Ask for meal money on an approved trip: an advance before it starts, a reimbursement claim once its arrival and departure are signed. A controller checks it, then the manager of the chosen fund code approves it." })
   @ApiCreatedResponse({ type: ExpenseRequestDto })
-  @ApiBadRequestResponse({ description: 'Trip not approved, no fund code manager, no meals ticked or rates not set' })
+  @ApiBadRequestResponse({ description: 'Trip not approved, fund code has no manager, no meals ticked or rates not set' })
   @ApiConflictResponse({ description: 'The trip already has a pending or approved advance or claim' })
   create(@CurrentUser() user: User, @Body() dto: CreateExpenseRequestDto) {
     return this.expenses.create(user, dto);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Edit the meals of a request that was sent back and resubmit it to the controllers (its requester only)' })
+  @ApiOperation({ summary: 'Edit the meals and fund code of a request that was sent back and resubmit it to the controllers (its requester only)' })
   @ApiOkResponse({ type: ExpenseRequestDto })
   @ApiForbiddenResponse({ description: 'Not the requester' })
   @ApiBadRequestResponse({ description: 'Not sent back, no meals ticked or a date outside the trip' })

@@ -3,30 +3,21 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
-import { Alert, buttonStyles, Field, Input, Select, Textarea } from "@/components/ui";
+import { Alert, buttonStyles, Field, Input, Textarea } from "@/components/ui";
 import { createTravelRequest, updateTravelRequest } from "@/lib/actions";
-import { TRAVEL_CODE_FIELDS, type ProjectCode, type StaffRef, type TravelCodeField, type TravelRequest } from "@/lib/types";
+import { TRAVEL_CODE_FIELDS, type StaffRef, type TravelCodeField, type TravelRequest } from "@/lib/types";
 
 /** Codes that are the same on almost every form; the rest depend on the project. */
 const DEFAULT_CODES: Partial<Record<TravelCodeField, string>> = { businessUnit: "RWA01", account: "542200", deptId: "RW 0001" };
 
 const PLACEHOLDERS: Partial<Record<TravelCodeField, string>> = {
+  fundCode: "e.g. CA792",
   projectId: "e.g. CCANRW0012",
   activityId: "e.g. 3.8",
 };
 
 /** New request, or `request` when editing one that was sent back. */
-export function TravelRequestForm({
-  manager,
-  today,
-  projectCodes,
-  request,
-}: {
-  manager: StaffRef | null;
-  today: string;
-  projectCodes: ProjectCode[];
-  request?: TravelRequest;
-}) {
+export function TravelRequestForm({ manager, today, request }: { manager: StaffRef | null; today: string; request?: TravelRequest }) {
   const [state, action] = useActionState(request ? updateTravelRequest.bind(null, request.id) : createTravelRequest, undefined);
   const [departure, setDeparture] = useState(request?.departureDate ?? today);
 
@@ -112,36 +103,17 @@ export function TravelRequestForm({
           <p className="mt-1 text-sm text-ink-muted">Accounting codes the travel expenses are charged to. Fill in what applies.</p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
-          {TRAVEL_CODE_FIELDS.map(({ key, label, hint }) =>
-            key === "fundCode" ? (
-              <Field key={key} label={label} htmlFor={key} hint="The project code">
-                <Select id={key} name={key} required defaultValue={request?.fundCode ?? ""}>
-                  <option value="" disabled>
-                    Choose a project code
-                  </option>
-                  {/* Keeps an old free-text code selectable when editing a request sent back. */}
-                  {request?.fundCode && !projectCodes.some(({ code }) => code === request.fundCode) && (
-                    <option value={request.fundCode}>{request.fundCode}</option>
-                  )}
-                  {projectCodes.map(({ code, name }) => (
-                    <option key={code} value={code}>
-                      {code} · {name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : (
-              <Field key={key} label={label} htmlFor={key} hint={hint}>
-                <Input
-                  id={key}
-                  name={key}
-                  maxLength={40}
-                  defaultValue={request ? (request[key] ?? "") : DEFAULT_CODES[key]}
-                  placeholder={PLACEHOLDERS[key]}
-                />
-              </Field>
-            ),
-          )}
+          {TRAVEL_CODE_FIELDS.map(({ key, label, hint }) => (
+            <Field key={key} label={label} htmlFor={key} hint={hint}>
+              <Input
+                id={key}
+                name={key}
+                maxLength={40}
+                defaultValue={request ? (request[key] ?? "") : DEFAULT_CODES[key]}
+                placeholder={PLACEHOLDERS[key]}
+              />
+            </Field>
+          ))}
         </div>
       </section>
 

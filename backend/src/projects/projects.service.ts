@@ -12,11 +12,6 @@ export class ProjectsService {
     return projects.map((project) => this.serialize(project));
   }
 
-  async codes() {
-    const projects = await this.em.find(Project, { isActive: true }, { orderBy: { code: 'asc' } });
-    return projects.map(({ code, name }) => ({ code, name }));
-  }
-
   async findForUser(user: User) {
     const where = user.role === 'admin' ? { isActive: true } : { isActive: true, members: user };
     const projects = await this.em.find(Project, where, { populate: ['members'], orderBy: { name: 'asc' } });

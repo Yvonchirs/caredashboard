@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { todayIso } from "@/lib/dates";
 import { requireUser } from "@/lib/session";
-import type { ProjectCode, TravelRequest } from "@/lib/types";
+import type { TravelRequest } from "@/lib/types";
 import { TravelRequestForm } from "../../new/travel-request-form";
 
 export const metadata: Metadata = { title: "Edit travel request" };
@@ -21,7 +21,7 @@ async function loadRequest(id: string) {
 
 export default async function EditTravelRequestPage({ params }: PageProps<"/travel/[id]/edit">) {
   const [user, { id }] = await Promise.all([requireUser(), params]);
-  const [request, projectCodes] = await Promise.all([loadRequest(id), api<ProjectCode[]>("/projects/codes")]);
+  const request = await loadRequest(id);
   if (request.traveller.id !== user.id || request.status !== "returned") redirect(`/travel/${request.id}`);
 
   return (
@@ -37,7 +37,7 @@ export default async function EditTravelRequestPage({ params }: PageProps<"/trav
           <p className="whitespace-pre-line">{request.returnComment}</p>
         </div>
       )}
-      <TravelRequestForm manager={user.manager} today={todayIso()} projectCodes={projectCodes} request={request} />
+      <TravelRequestForm manager={user.manager} today={todayIso()} request={request} />
     </div>
   );
 }
