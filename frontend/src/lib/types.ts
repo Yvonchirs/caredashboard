@@ -67,13 +67,7 @@ export interface Activity {
 }
 
 export type NoticeKind = "deadline" | "announcement";
-export type NoticeRecurrence =
-  | "weekly"
-  | "monthly"
-  | "month-end"
-  | "mid-and-month-end"
-  | "quarterly"
-  | "yearly";
+export type NoticeRecurrence = "weekly" | "monthly" | "month-end" | "mid-and-month-end" | "quarterly" | "yearly";
 
 export const RECURRENCE_LABELS: Record<NoticeRecurrence, string> = {
   weekly: "Repeats weekly",
@@ -106,17 +100,11 @@ export interface DashboardProject extends ProjectRef {
 export interface Dashboard {
   from: string;
   to: string;
-  stats: {
-    activities: number;
-    projects: number;
-    staff: number;
-    locations: number;
-  };
+  stats: { activities: number; projects: number; staff: number; locations: number };
   projects: DashboardProject[];
 }
 
-export type FormState =
-  { error?: string; success?: string; secret?: string } | undefined;
+export type FormState = { error?: string; success?: string; secret?: string } | undefined;
 
 export type WorkStatus = "office" | "home" | "field" | "leave";
 
@@ -149,27 +137,18 @@ export interface MyWorkStatusDay {
 }
 
 /** returned: sent back by the manager for the traveller to edit and resubmit. */
-export type TravelStatus =
-  "pending" | "returned" | "approved" | "rejected" | "cancelled";
+export type TravelStatus = "pending" | "returned" | "approved" | "rejected" | "cancelled";
 
 /** Accounting codes on the travel authorization form, in the template's order. */
 export const TRAVEL_CODE_FIELDS = [
-  {
-    key: "businessUnit",
-    label: "Business Unit",
-    hint: "Country Office or CI HQ Office",
-  },
+  { key: "businessUnit", label: "Business Unit", hint: "Country Office or CI HQ Office" },
   { key: "account", label: "Account", hint: "Pamodzi Account" },
   { key: "deptId", label: "Dept ID", hint: "Main office / Sub-office" },
   { key: "fundCode", label: "Fund Code", hint: "Agreement or Award Number" },
   { key: "projectId", label: "Project ID", hint: "Pamodzi Projects" },
   { key: "activityId", label: "Activity ID", hint: "Budget Line Item" },
   { key: "sourceType", label: "Source Type", hint: "CARE Activity or Task" },
-  {
-    key: "category",
-    label: "Category",
-    hint: "Sub-Analysis, Employee ID, etc.",
-  },
+  { key: "category", label: "Category", hint: "Sub-Analysis, Employee ID, etc." },
 ] as const;
 
 export type TravelCodeField = (typeof TRAVEL_CODE_FIELDS)[number]["key"];
@@ -229,43 +208,21 @@ export type Meal = (typeof MEALS)[number]["key"];
 export type MealRates = Record<Meal, number>;
 
 /** A project code, which is also the fund code on travel requests, with who approves expenses charged to it. */
-export type FundCode = {
-  projectId: number;
-  code: string;
-  name: string;
-  isActive: boolean;
-  manager: StaffRef | null;
-};
+export type FundCode = { projectId: number; code: string; name: string; isActive: boolean; manager: StaffRef | null };
 
 export type ExpenseDay = { date: string } & Record<Meal, boolean>;
 
 /** advance: paid before or during the trip; reimbursement: claimed once it is over. */
 export type ExpenseKind = "advance" | "reimbursement";
 
-export const EXPENSE_KIND_LABEL: Record<ExpenseKind, string> = {
-  advance: "Advance",
-  reimbursement: "Reimbursement",
-};
+export const EXPENSE_KIND_LABEL: Record<ExpenseKind, string> = { advance: "Advance", reimbursement: "Reimbursement" };
 
 /** checking: waiting for a controller; pending: checked, waiting for the fund code manager; returned: sent back to edit. */
-export type ExpenseStatus =
-  "checking" | "pending" | "returned" | "approved" | "rejected" | "cancelled";
+export type ExpenseStatus = "checking" | "pending" | "returned" | "approved" | "rejected" | "cancelled";
 
-export type ExpenseAction =
-  | "submitted"
-  | "checked"
-  | "returned"
-  | "resubmitted"
-  | "approved"
-  | "rejected"
-  | "cancelled";
+export type ExpenseAction = "submitted" | "checked" | "returned" | "resubmitted" | "approved" | "rejected" | "cancelled";
 
-export type ExpenseEvent = {
-  action: ExpenseAction;
-  by: { id: number; name: string };
-  at: string;
-  comment: string | null;
-};
+export type ExpenseEvent = { action: ExpenseAction; by: { id: number; name: string }; at: string; comment: string | null };
 
 export type ExpenseRequest = {
   id: number;

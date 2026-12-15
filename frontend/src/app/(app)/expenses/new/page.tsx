@@ -14,27 +14,16 @@ export const metadata: Metadata = { title: "New expense request" };
 async function loadDraft(travelId: string | string[] | undefined) {
   if (typeof travelId !== "string" || !/^\d+$/.test(travelId)) notFound();
   try {
-    return await api<ExpenseDraft>(
-      `/expense-requests/draft?travelId=${travelId}`,
-    );
+    return await api<ExpenseDraft>(`/expense-requests/draft?travelId=${travelId}`);
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      (error.status === 400 || error.status === 404)
-    )
-      notFound();
+    if (error instanceof ApiError && (error.status === 400 || error.status === 404)) notFound();
     throw error;
   }
 }
 
-export default async function NewExpensePage({
-  searchParams,
-}: PageProps<"/expenses/new">) {
+export default async function NewExpensePage({ searchParams }: PageProps<"/expenses/new">) {
   const [, query] = await Promise.all([requireUser(), searchParams]);
-  const [draft, fundCodes] = await Promise.all([
-    loadDraft(query.travel),
-    api<FundCode[]>("/expense-requests/fund-codes"),
-  ]);
+  const [draft, fundCodes] = await Promise.all([loadDraft(query.travel), api<FundCode[]>("/expense-requests/fund-codes")]);
   const { travel } = draft;
   const advance = draft.kind === "advance";
 
@@ -45,7 +34,7 @@ export default async function NewExpensePage({
         title={`${advance ? "Advance" : "Reimbursement"} for ${travel.destination}`}
         description={
           advance
-            ? `Ask for money in advance for meals on your approved trip, ${formatTripDates(travel)}, before it starts.`
+            ? `Ask for money in advance for meals on your approved trip, ${formatTripDates(travel)}. You can ask until your arrival is signed.`
             : `Claim back what you spent on meals on your trip, ${formatTripDates(travel)}; it is reimbursed once approved.`
         }
       />
@@ -55,8 +44,7 @@ export default async function NewExpensePage({
           Charged to
         </h2>
         <p className="text-sm text-ink-muted">
-          The accounting codes from your approved travel request. Choose the
-          fund code for this request below.
+          The accounting codes from your approved travel request. Choose the fund code for this request below.
         </p>
         <AccountingTable request={travel} />
       </section>
@@ -68,10 +56,7 @@ export default async function NewExpensePage({
         {draft.blocker ? (
           <div className="space-y-4">
             <Alert tone="error">{draft.blocker}</Alert>
-            <Link
-              href={`/travel/${travel.id}`}
-              className={buttonStyles({ variant: "secondary" })}
-            >
+            <Link href={`/travel/${travel.id}`} className={buttonStyles({ variant: "secondary" })}>
               Back to the trip
             </Link>
           </div>

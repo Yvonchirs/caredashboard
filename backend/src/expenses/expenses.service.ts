@@ -2,7 +2,7 @@ import type { FilterQuery } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/sqlite';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { addDays, daysBetween, nowInAppTz } from '../common/date.util.js';
+import { addDays, daysBetween } from '../common/date.util.js';
 import { searchConditions } from '../common/search.js';
 import { serializeExpenseRequest, serializeFundCode, serializeTravelRequest } from '../common/serializers.js';
 import {
@@ -44,7 +44,7 @@ type TripStage = 'before' | 'under-way' | 'complete';
 /** What the form offers at each stage; under way it is blocked, and shows the claim it will become. */
 const KIND: Record<TripStage, ExpenseKind> = { before: 'advance', 'under-way': 'reimbursement', complete: 'reimbursement' };
 const UNDER_WAY =
-  'Advances can only be requested before the trip starts. Once your arrival and departure are signed on the travel request, you can claim reimbursement.';
+  'Advances can only be requested until your arrival is signed. Once your departure is signed too, you can claim reimbursement.';
 const rwf = new Intl.NumberFormat('en-US');
 
 @Injectable()
@@ -204,7 +204,7 @@ export class ExpensesService {
     if ((await this.allowedKind(travel)) !== request.kind) {
       throw new BadRequestException(
         request.kind === 'advance'
-          ? 'Your trip has started, so this advance can no longer be resubmitted. Cancel it and claim reimbursement once your arrival and departure are signed.'
+          ? 'Your arrival is signed, so this advance can no longer be resubmitted. Cancel it and claim reimbursement once your departure is signed.'
           : 'This claim can only be resubmitted once your arrival and departure are signed.',
       );
     }
@@ -397,16 +397,14 @@ export class ExpensesService {
   }
 
   /**
-   * before: nothing signed and the departure time hasn't come, so an advance is allowed.
+   * before: no arrival signed yet, so an advance is allowed (even once the trip has started).
    * complete: an arrival is signed and the latest sign-off is a departure, so a reimbursement claim is allowed.
    * under-way: anything in between, when neither is allowed.
    */
   private async stageOf(travel: TravelRequest): Promise<TripStage> {
     const signOffs = await this.em.find(TravelSignOff, { request: travel }, { orderBy: { date: 'asc', time: 'asc', id: 'asc' } });
     if (signOffs.some(({ kind }) => kind === 'arrival') && signOffs.at(-1)?.kind === 'departure') return 'complete';
-    const { date, time } = nowInAppTz();
-    const departed = `${date} ${time}` >= `${travel.departureDate} ${travel.departureTime ?? '00:00'}`;
-    return signOffs.length || departed ? 'under-way' : 'before';
+    return signOffs.some(({ kind }) => kind === 'arrival') ? 'under-way' : 'before';
   }
 
   private async allowedKind(travel: TravelRequest): Promise<ExpenseKind> {

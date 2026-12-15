@@ -15,30 +15,21 @@ async function loadRequest(id: string) {
   try {
     return await api<ExpenseRequest>(`/expense-requests/${id}`);
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      (error.status === 403 || error.status === 404)
-    )
-      notFound();
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) notFound();
     throw error;
   }
 }
 
-export default async function EditExpensePage({
-  params,
-}: PageProps<"/expenses/[id]/edit">) {
+export default async function EditExpensePage({ params }: PageProps<"/expenses/[id]/edit">) {
   const [user, { id }] = await Promise.all([requireUser(), params]);
   const [request, rates, fundCodes] = await Promise.all([
     loadRequest(id),
     api<MealRates>("/meal-rates"),
     api<FundCode[]>("/expense-requests/fund-codes"),
   ]);
-  if (request.requester.id !== user.id || request.status !== "returned")
-    redirect(`/expenses/${request.id}`);
+  if (request.requester.id !== user.id || request.status !== "returned") redirect(`/expenses/${request.id}`);
   const { travel } = request;
-  const lastReturn = request.history.findLast(
-    ({ action }) => action === "returned",
-  );
+  const lastReturn = request.history.findLast(({ action }) => action === "returned");
 
   return (
     <div className="space-y-8">

@@ -61,13 +61,8 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
     new Date(),
   );
   const today = todayIso();
-  // Matches the API: an advance only before the trip starts, a reimbursement once the arrival and departure are signed.
-  const tripStage =
-    arrivals.length > 0 && last?.kind === "departure"
-      ? "complete"
-      : request.signOffs.length > 0 || `${today} ${now}` >= `${request.departureDate} ${request.departureTime ?? "00:00"}`
-        ? "under-way"
-        : "before";
+  // Matches the API: an advance until the arrival is signed, a reimbursement once the arrival and departure are signed.
+  const tripStage = arrivals.length === 0 ? "before" : last?.kind === "departure" ? "complete" : "under-way";
 
   return (
     <>
@@ -223,15 +218,15 @@ export default async function TravelRequestPage({ params, searchParams }: PagePr
                 {!openExpense &&
                   (tripStage === "under-way" ? (
                     <p className="text-sm text-ink-muted">
-                      Advances can only be requested before the trip starts. Once your arrival and departure are signed on this page, you can claim
-                      reimbursement for your meals.
+                      Your arrival is signed, so an advance can no longer be requested. Once your departure is signed on this page, you can
+                      claim reimbursement for your meals.
                     </p>
                   ) : (
                     <>
                       <p className="text-sm text-ink-muted">
                         {tripStage === "complete"
                           ? "Your arrival and departure are signed. Claim back what you spent on meals; it is reimbursed once approved."
-                          : "Ask for money in advance for meals on this trip, before it starts."}
+                          : "Ask for money in advance for meals on this trip. You can ask until your arrival is signed."}
                       </p>
                       <Link href={`/expenses/new?travel=${request.id}`} className={buttonStyles({ variant: "navy" })}>
                         {tripStage === "complete" ? "Claim reimbursement" : "Request advance"}

@@ -184,7 +184,7 @@ export class ExpenseRequestsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Ask for meal money on an approved trip: an advance before it starts, a reimbursement claim once its arrival and departure are signed. A controller checks it, then the manager of the chosen fund code approves it." })
+  @ApiOperation({ summary: "Ask for meal money on an approved trip: an advance until its arrival is signed, a reimbursement claim once its arrival and departure are signed. A controller checks it, then the manager of the chosen fund code approves it." })
   @ApiCreatedResponse({ type: ExpenseRequestDto })
   @ApiBadRequestResponse({ description: 'Trip not approved, fund code has no manager, no meals ticked or rates not set' })
   @ApiConflictResponse({ description: 'The trip already has a pending or approved advance or claim' })
