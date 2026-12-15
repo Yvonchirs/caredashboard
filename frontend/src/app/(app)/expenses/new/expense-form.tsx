@@ -3,15 +3,13 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
-import { Alert, buttonStyles, Field, Select } from "@/components/ui";
+import { Alert, buttonStyles } from "@/components/ui";
 import { createExpenseRequest, updateExpenseRequest } from "@/lib/actions";
 import { formatRwf } from "@/lib/money";
-import { type ExpenseDay, type ExpenseKind, type FundCode, MEALS, type Meal, type MealRates } from "@/lib/types";
+import { type ExpenseDay, type ExpenseKind, MEALS, type Meal, type MealRates, type StaffRef } from "@/lib/types";
 import { countMeals, dayTotal, MealTable } from "../meal-grid";
 
 type Ticks = Record<string, Record<Meal, boolean>>;
-
-const normalize = (code: string) => code.toUpperCase().replace(/\s+/g, "");
 
 const emptyDay = (): Record<Meal, boolean> => ({ breakfast: false, lunch: false, dinner: false });
 
@@ -20,7 +18,7 @@ export function ExpenseForm({
   kind,
   dates,
   rates,
-  fundCodes,
+  approver,
   fundCode,
   requestId,
   initialDays,
@@ -29,9 +27,7 @@ export function ExpenseForm({
   kind: ExpenseKind;
   dates: string[];
   rates: MealRates;
-  /** Codes the user can charge the request to. */
-  fundCodes: FundCode[];
-  /** Preselected code, if it is one of `fundCodes`. */
+  approver: StaffRef;
   fundCode: string;
   /** Set when editing a request that was sent back. */
   requestId?: number;
@@ -50,9 +46,6 @@ export function ExpenseForm({
     ),
   );
 
-  const [chosen, setChosen] = useState(() => fundCodes.find(({ code }) => normalize(code) === normalize(fundCode))?.code ?? "");
-  const manager = fundCodes.find(({ code }) => code === chosen)?.manager;
-
   const days = dates.map((date) => ticks[date]);
   const total = days.reduce((sum, day) => sum + dayTotal(day, rates), 0);
   const meals = countMeals(days);
@@ -65,26 +58,6 @@ export function ExpenseForm({
   return (
     <form action={action} className="space-y-5">
       {state?.error && <Alert tone="error">{state.error}</Alert>}
-
-      <Field label="Fund code" htmlFor="fundCode" hint="The project code this request is charged to. Its manager approves it.">
-        <Select
-          id="fundCode"
-          name="fundCode"
-          required
-          value={chosen}
-          onChange={(event) => setChosen(event.target.value)}
-          className="sm:max-w-md"
-        >
-          <option value="" disabled>
-            Choose a project code
-          </option>
-          {fundCodes.map(({ code, name }) => (
-            <option key={code} value={code}>
-              {code} · {name}
-            </option>
-          ))}
-        </Select>
-      </Field>
 
       <MealTable
         dates={dates}
@@ -132,20 +105,14 @@ export function ExpenseForm({
         </div>
         <div className="flex flex-col items-end gap-2">
           <p className="max-w-md text-right text-sm text-ink-muted">
-            {manager ? (
-              <>
-                Checked by an expense controller, then approved by <span className="font-bold text-ink">{manager.name}</span>, manager of
-                fund code <span className="font-mono">{chosen}</span>
-              </>
-            ) : (
-              "Choose a fund code to see who approves it."
-            )}
+            Checked by an expense controller, then approved by <span className="font-bold text-ink">{approver.name}</span>, manager of
+            fund code <span className="font-mono">{fundCode}</span>
           </p>
           <div className="flex gap-2">
             <Link href={requestId ? `/expenses/${requestId}` : `/travel/${travelId}`} className={buttonStyles({ variant: "secondary" })}>
               Cancel
             </Link>
-            <SubmitButton disabled={meals === 0 || !chosen} pendingText="Sending">
+            <SubmitButton disabled={meals === 0} pendingText="Sending">
               {requestId ? "Resubmit" : "Send request"}
             </SubmitButton>
           </div>

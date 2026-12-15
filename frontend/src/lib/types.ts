@@ -248,5 +248,6 @@ export type ExpenseDraft = {
   dates: string[];
   rates: MealRates;
   kind: ExpenseKind;
+  approver: StaffRef | null;
   blocker: string | null;
 };

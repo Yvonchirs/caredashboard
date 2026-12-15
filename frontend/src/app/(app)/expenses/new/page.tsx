@@ -5,7 +5,7 @@ import { AccountingTable } from "@/components/accounting-table";
 import { Alert, buttonStyles, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { requireUser } from "@/lib/session";
-import type { ExpenseDraft, FundCode } from "@/lib/types";
+import type { ExpenseDraft } from "@/lib/types";
 import { formatTripDates } from "../../travel/travel-ui";
 import { ExpenseForm } from "./expense-form";
 
@@ -23,7 +23,7 @@ async function loadDraft(travelId: string | string[] | undefined) {
 
 export default async function NewExpensePage({ searchParams }: PageProps<"/expenses/new">) {
   const [, query] = await Promise.all([requireUser(), searchParams]);
-  const [draft, fundCodes] = await Promise.all([loadDraft(query.travel), api<FundCode[]>("/expense-requests/fund-codes")]);
+  const draft = await loadDraft(query.travel);
   const { travel } = draft;
   const advance = draft.kind === "advance";
 
@@ -43,19 +43,17 @@ export default async function NewExpensePage({ searchParams }: PageProps<"/expen
         <h2 id="codes-heading" className="font-headline text-2xl">
           Charged to
         </h2>
-        <p className="text-sm text-ink-muted">
-          The accounting codes from your approved travel request. Choose the fund code for this request below.
-        </p>
+        <p className="text-sm text-ink-muted">The accounting codes from your approved travel request.</p>
         <AccountingTable request={travel} />
       </section>
 
       <section aria-labelledby="meals-heading" className="space-y-3">
         <h2 id="meals-heading" className="font-headline text-2xl">
-          Fund code and meals
+          Meals
         </h2>
-        {draft.blocker ? (
+        {draft.blocker || !draft.approver ? (
           <div className="space-y-4">
-            <Alert tone="error">{draft.blocker}</Alert>
+            <Alert tone="error">{draft.blocker ?? "This request can't be sent yet."}</Alert>
             <Link href={`/travel/${travel.id}`} className={buttonStyles({ variant: "secondary" })}>
               Back to the trip
             </Link>
@@ -63,16 +61,14 @@ export default async function NewExpensePage({ searchParams }: PageProps<"/expen
         ) : (
           <>
             <p className="text-sm text-ink-muted">
-              {advance
-                ? "Tick each meal you need an advance for, for each day of the trip."
-                : "Tick each meal you paid for, for each day of the trip."}
+              {advance ? "Tick each meal you need an advance for, for each day of the trip." : "Tick each meal you paid for, for each day of the trip."}
             </p>
             <ExpenseForm
               travelId={travel.id}
               kind={draft.kind}
               dates={draft.dates}
               rates={draft.rates}
-              fundCodes={fundCodes}
+              approver={draft.approver}
               fundCode={travel.fundCode ?? ""}
             />
           </>

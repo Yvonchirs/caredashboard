@@ -456,7 +456,7 @@ const mealDays = (dates: string[], formData: FormData) =>
 export async function createExpenseRequest(travelId: number, dates: string[], _state: FormState, formData: FormData): Promise<FormState> {
   let id: number;
   try {
-    ({ id } = await api<{ id: number }>("/expense-requests", { method: "POST", body: { travelId, fundCode: text(formData, "fundCode"), days: mealDays(dates, formData) } }));
+    ({ id } = await api<{ id: number }>("/expense-requests", { method: "POST", body: { travelId, days: mealDays(dates, formData) } }));
   } catch (error) {
     return { error: errorMessage(error) };
   }
@@ -468,7 +468,7 @@ export async function createExpenseRequest(travelId: number, dates: string[], _s
 /** Edits a request that was sent back and resubmits it to the controllers. */
 export async function updateExpenseRequest(id: number, dates: string[], _state: FormState, formData: FormData): Promise<FormState> {
   try {
-    await api(`/expense-requests/${id}`, { method: "PATCH", body: { fundCode: text(formData, "fundCode"), days: mealDays(dates, formData) } });
+    await api(`/expense-requests/${id}`, { method: "PATCH", body: { days: mealDays(dates, formData) } });
   } catch (error) {
     return { error: errorMessage(error) };
   }

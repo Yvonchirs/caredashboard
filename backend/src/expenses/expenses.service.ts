@@ -4,7 +4,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { ConfigService } from '@nestjs/config';
 import { addDays, daysBetween } from '../common/date.util.js';
 import { searchConditions } from '../common/search.js';
-import { serializeExpenseRequest, serializeFundCode, serializeTravelRequest } from '../common/serializers.js';
+import { serializeExpenseRequest, serializeFundCode, serializeStaffRef, serializeTravelRequest } from '../common/serializers.js';
 import {
   ExpenseRequest,
   MEALS,
@@ -92,16 +92,6 @@ export class ExpensesService {
     await this.em.flush();
   }
 
-  /** Fund codes the user can charge an expense to: active projects whose manager is someone else. */
-  async selectableFundCodes(user: User) {
-    const projects = await this.em.find(
-      Project,
-      { isActive: true, fundManager: { isActive: true, id: { $ne: user.id } } },
-      { populate: ['fundManager'], orderBy: { code: 'asc' } },
-    );
-    return projects.map(serializeFundCode);
-  }
-
   private async loadProject(id: number) {
     const project = await this.em.findOne(Project, id, { populate: ['fundManager'] });
     if (!project) throw new NotFoundException('Project not found');
@@ -152,10 +142,7 @@ export class ExpensesService {
   async draft(user: User, travelId: number) {
     const travel = await this.loadOwnApprovedTravel(user, travelId);
     const rates = await this.rates();
-    const fundBlocker =
-      (await this.selectableFundCodes(user)).length === 0
-        ? 'No fund code has a manager yet. Ask an administrator to assign one under Expense settings.'
-        : null;
+    const { approver, blocker: fundBlocker } = await this.findApprover(user, travel);
     const open = await this.openRequest(travel);
     const stage = await this.stageOf(travel);
     const blocker =
@@ -169,6 +156,7 @@ export class ExpensesService {
       dates: this.tripDates(travel),
       rates,
       kind: KIND[stage],
+      approver: approver ? serializeStaffRef(approver) : null,
       blocker,
     };
   }
@@ -178,7 +166,8 @@ export class ExpensesService {
     const open = await this.openRequest(travel);
     if (open) throw new ConflictException(this.openMessage(open));
     const kind = await this.allowedKind(travel);
-    const { approver, fundCode } = await this.findApprover(user, dto.fundCode);
+    const { approver, blocker } = await this.findApprover(user, travel);
+    if (!approver) throw new BadRequestException(blocker);
     const controllers = await this.requireControllers(user);
 
     const request = this.em.create(ExpenseRequest, {
@@ -186,7 +175,7 @@ export class ExpensesService {
       travel,
       requester: user,
       approver,
-      fundCode,
+      fundCode: normalizeFundCode(travel.fundCode!),
       ...(await this.priceDays(travel, dto.days)),
       history: [this.event('submitted', user)],
     });
@@ -208,12 +197,13 @@ export class ExpensesService {
           : 'This claim can only be resubmitted once your arrival and departure are signed.',
       );
     }
-    const { approver, fundCode } = await this.findApprover(user, dto.fundCode);
+    const { approver, blocker } = await this.findApprover(user, travel);
+    if (!approver) throw new BadRequestException(blocker);
     const controllers = await this.requireControllers(user);
 
     Object.assign(request, await this.priceDays(travel, dto.days));
     request.approver = approver;
-    request.fundCode = fundCode;
+    request.fundCode = normalizeFundCode(travel.fundCode!);
     request.status = 'checking';
     request.checkedBy = null;
     request.checkedAt = null;
@@ -373,18 +363,18 @@ export class ExpensesService {
     return travel;
   }
 
-  /** The manager of the chosen fund code, who approves the request. */
-  private async findApprover(user: User, chosen: string) {
-    const code = normalizeFundCode(chosen);
-    const projects = await this.em.find(Project, { isActive: true, fundManager: { $ne: null } }, { populate: ['fundManager'] });
+  private async findApprover(user: User, travel: TravelRequest): Promise<{ approver: User | null; blocker: string | null }> {
+    if (!travel.fundCode) return { approver: null, blocker: 'This trip has no fund code, so there is nobody to approve the request.' };
+    const code = normalizeFundCode(travel.fundCode);
+    const projects = await this.em.find(Project, { fundManager: { $ne: null } }, { populate: ['fundManager'] });
     const manager = projects.find((project) => normalizeFundCode(project.code) === code)?.fundManager;
     if (!manager || !manager.isActive) {
-      throw new BadRequestException(`Nobody manages fund code ${code}. Choose another, or ask an administrator to assign its manager under Expense settings.`);
+      return { approver: null, blocker: `Nobody manages fund code ${code} yet. Ask an administrator to assign its manager under Expense settings.` };
     }
     if (manager.id === user.id) {
-      throw new BadRequestException(`You manage fund code ${code}, so you cannot approve your own request. Choose another fund code.`);
+      return { approver: null, blocker: `You manage fund code ${code}, so you cannot approve your own request. Ask an administrator.` };
     }
-    return { approver: manager, fundCode: code };
+    return { approver: manager, blocker: null };
   }
 
   private async openRequest(travel: TravelRequest) {
