@@ -6,6 +6,7 @@ import { AccountingTable } from "@/components/accounting-table";
 import { PrintButton } from "@/components/print-button";
 import { Alert, buttonStyles, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { formatLongDate } from "@/lib/dates";
 import { formatRwf } from "@/lib/money";
 import { requireUser } from "@/lib/session";
 import type { ExpenseRequest } from "@/lib/types";
@@ -14,6 +15,9 @@ import { ExpenseHistory, ExpenseStatusBadge } from "../expense-ui";
 import { countMeals, MealSummary } from "../meal-grid";
 import { CancelExpenseButton, ExpenseReviewForm } from "./expense-actions";
 import { PrintableExpense } from "./printable-expense";
+
+/** "Wednesday 30 December 2026 at 07:00", or just the date when no time was given. */
+const when = (date: string, time: string | null) => `${formatLongDate(date)}${time ? ` at ${time}` : ""}`;
 
 export const metadata: Metadata = { title: "Expense request" };
 
@@ -78,6 +82,24 @@ export default async function ExpenseRequestPage({ params, searchParams }: PageP
             )}
           </div>
         )}
+
+        <section aria-labelledby="trip-heading" className="space-y-3">
+          <h2 id="trip-heading" className="font-headline text-2xl">
+            The trip
+          </h2>
+          <dl className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-3">
+            {[
+              { label: "Destination", value: travel.destination },
+              { label: "Departure", value: when(travel.departureDate, travel.departureTime) },
+              { label: "Return", value: when(travel.returnDate, travel.returnTime) },
+            ].map(({ label, value }) => (
+              <div key={label} className="bg-surface px-5 py-4">
+                <dt className="text-xs font-bold tracking-[0.06em] text-ink-muted uppercase">{label}</dt>
+                <dd className="mt-1 text-[15px] font-bold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
         <section aria-labelledby="codes-heading" className="space-y-3">
           <h2 id="codes-heading" className="font-headline text-2xl">

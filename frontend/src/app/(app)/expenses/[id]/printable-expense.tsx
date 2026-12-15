@@ -29,8 +29,21 @@ export function PrintableExpense({ request }: { request: ExpenseRequest }) {
           {advance
             ? "requests an advance for meals on the authorized trip to"
             : "claims reimbursement of meals paid during the authorized trip to"}{" "}
-          <strong>{travel.destination}</strong>, from <strong>{dmy(travel.departureDate)}</strong> to{" "}
-          <strong>{dmy(travel.returnDate)}</strong>.
+          <strong>{travel.destination}</strong>, from <strong>{dmy(travel.departureDate)}</strong>
+          {travel.departureTime && (
+            <>
+              {" "}
+              at <strong>{travel.departureTime}</strong>
+            </>
+          )}{" "}
+          to <strong>{dmy(travel.returnDate)}</strong>
+          {travel.returnTime && (
+            <>
+              {" "}
+              at <strong>{travel.returnTime}</strong>
+            </>
+          )}
+          .
         </Line>
         <Line>
           Purpose of the trip: <strong>{travel.purpose}</strong>

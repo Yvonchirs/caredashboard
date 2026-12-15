@@ -112,8 +112,10 @@ class Pen {
       b(travel.destination),
       ', from ',
       b(dmy(travel.departureDate)),
+      ...(travel.departureTime ? [' at ', b(travel.departureTime)] : []),
       ' to ',
       b(dmy(travel.returnDate)),
+      ...(travel.returnTime ? [' at ', b(travel.returnTime)] : []),
       '.',
     ]);
     this.line(['Purpose of the trip: ', b(travel.purpose)]);
